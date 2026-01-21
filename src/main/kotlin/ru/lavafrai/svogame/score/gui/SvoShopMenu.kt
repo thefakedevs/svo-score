@@ -4,34 +4,44 @@ import net.minecraft.network.FriendlyByteBuf
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.inventory.AbstractContainerMenu
+import net.minecraft.world.inventory.ClickType
 import net.minecraft.world.inventory.ContainerLevelAccess
 import net.minecraft.world.inventory.Slot
 import net.minecraft.world.item.ItemStack
-import net.minecraft.world.level.block.entity.BlockEntity
-import net.minecraftforge.common.capabilities.ForgeCapabilities
+import net.minecraftforge.items.IItemHandler
+import net.minecraftforge.items.ItemStackHandler
 import net.minecraftforge.items.SlotItemHandler
 import ru.lavafrai.svogame.score.Registration
 import ru.lavafrai.svogame.score.blocks.SvoShopBlockEntity
+import ru.lavafrai.svogame.score.economy.PlayerBalanceManager
+import net.minecraft.server.level.ServerLevel
+import net.minecraft.world.inventory.DataSlot
 
 class SvoShopMenu(
     pContainerId: Int,
     inv: Inventory,
-    blockEntity: BlockEntity
+    val blockEntity: SvoShopBlockEntity,
+    private val shopInventory: IItemHandler = ItemStackHandler(27)
 ): AbstractContainerMenu(Registration.SVO_SHOP_MENU, pContainerId) {
-    private val blockEntity: SvoShopBlockEntity = blockEntity as SvoShopBlockEntity
     private val levelAccess = ContainerLevelAccess.create(blockEntity.level!!, blockEntity.blockPos)
+    private val player = inv.player
+    private val balanceData = DataSlot.standalone()
+    private val statusData = DataSlot.standalone()
 
     // Client-side constructor
     constructor(pContainerId: Int, inv: Inventory, extraData: FriendlyByteBuf) : this(
         pContainerId,
         inv,
-        inv.player.level().getBlockEntity(extraData.readBlockPos())!!
+        inv.player.level().getBlockEntity(extraData.readBlockPos()) as SvoShopBlockEntity,
+        ItemStackHandler(27)
     )
 
     init {
         // checkContainerSize(inv, 27) // removed as strict check not applicable
         addPlayerInventory(inv)
         addBlockEntitySlots()
+        addDataSlot(balanceData)
+        addDataSlot(statusData)
     }
 
     private val HOTBAR_SLOT_COUNT = 9
@@ -42,6 +52,49 @@ class SvoShopMenu(
     private val VANILLA_FIRST_SLOT_INDEX = 0
     private val TE_INVENTORY_FIRST_SLOT_INDEX = VANILLA_FIRST_SLOT_INDEX + VANILLA_SLOT_COUNT
     private val TE_INVENTORY_SLOT_COUNT = 27
+
+    override fun clicked(pSlotId: Int, pButton: Int, pClickType: ClickType, pPlayer: Player) {
+        if (pSlotId in TE_INVENTORY_FIRST_SLOT_INDEX until TE_INVENTORY_FIRST_SLOT_INDEX + TE_INVENTORY_SLOT_COUNT) {
+            if (!pPlayer.level().isClientSide) {
+                if (getSlot(pSlotId).hasItem()) {
+                    val item = getSlot(pSlotId).item
+
+                    if (!blockEntity.canBuy(pPlayer)) {
+                        setStatus(ShopTransactionResult.PERMISSION_DENIED)
+                        return
+                    }
+
+                    val result = blockEntity.processTransaction(pPlayer, item)
+                    setStatus(result)
+                }
+            }
+            return
+        }
+        super.clicked(pSlotId, pButton, pClickType, pPlayer)
+    }
+
+    private fun setStatus(code: ShopTransactionResult) {
+        val current = statusData.get()
+        val counter = (current shr 8) + 1
+        statusData.set((counter shl 8) or (code.id and 0xFF))
+        broadcastChanges()
+    }
+
+    fun getStatus(): Int {
+        return statusData.get()
+    }
+
+    override fun broadcastChanges() {
+        if (!player.level().isClientSide) {
+            val moneyManager = PlayerBalanceManager.get(player.level() as ServerLevel)
+            balanceData.set(moneyManager.getBalance(player.uuid))
+        }
+        super.broadcastChanges()
+    }
+
+    fun getBalance(): Int {
+        return balanceData.get()
+    }
 
     override fun quickMoveStack(playerIn: Player, index: Int): ItemStack {
         var itemstack = ItemStack.EMPTY
@@ -55,7 +108,7 @@ class SvoShopMenu(
                 }
             } else if (index < TE_INVENTORY_FIRST_SLOT_INDEX + TE_INVENTORY_SLOT_COUNT) {
                 // Prevent move from shop
-                return ItemStack.EMPTY;
+                return ItemStack.EMPTY
             } else {
                 return ItemStack.EMPTY
             }
@@ -84,19 +137,18 @@ class SvoShopMenu(
     }
 
     private fun addBlockEntitySlots() {
-        this.blockEntity.getCapability(ForgeCapabilities.ITEM_HANDLER).ifPresent { handler ->
-            for (i in 0..2) {
-                for (l in 0..8) {
-                    addSlot(object : SlotItemHandler(handler, l + i * 9, 8 + l * 18, 18 + i * 18) {
-                        override fun mayPickup(playerIn: Player): Boolean {
-                            return false
-                        }
+        val handler = shopInventory
+        for (i in 0..2) {
+            for (l in 0..8) {
+                addSlot(object : SlotItemHandler(handler, l + i * 9, 8 + l * 18, 18 + i * 18) {
+                    override fun mayPickup(playerIn: Player): Boolean {
+                        return false
+                    }
 
-                        override fun mayPlace(stack: ItemStack): Boolean {
-                            return false
-                        }
-                    })
-                }
+                    override fun mayPlace(stack: ItemStack): Boolean {
+                        return false
+                    }
+                })
             }
         }
     }

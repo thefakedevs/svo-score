@@ -1,5 +1,11 @@
 {
   "block.score.svo_shop": "Магазин SVO",
-  "item_group.score.svo_tab": "SVO Score"
+  "item_group.score.svo_tab": "SVO Score",
+  "gui.score.shop.balance": "Баланс: %s",
+  "gui.score.shop.price": "Цена: %s",
+  "gui.score.shop.transaction.success": "Покупка успешна!",
+  "gui.score.shop.transaction.not_enough_money": "Недостаточно средств!",
+  "gui.score.shop.transaction.no_space": "Нет места в инвентаре!",
+  "gui.score.shop.transaction.permission_denied": "Доступ запрещен!"
 }
 
