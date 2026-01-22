@@ -27,6 +27,8 @@ class SvoShopMenu(
     private val player = inv.player
     private val balanceData = DataSlot.standalone()
     private val statusData = DataSlot.standalone()
+    private val tabData = DataSlot.standalone()
+    private val pageData = DataSlot.standalone()
 
     // Client-side constructor
     constructor(pContainerId: Int, inv: Inventory, extraData: FriendlyByteBuf) : this(
@@ -42,6 +44,13 @@ class SvoShopMenu(
         addBlockEntitySlots()
         addDataSlot(balanceData)
         addDataSlot(statusData)
+        addDataSlot(tabData)
+        addDataSlot(pageData)
+
+        // Initial load
+        if (!inv.player.level().isClientSide) {
+            loadPage()
+        }
     }
 
     private val HOTBAR_SLOT_COUNT = 9
@@ -82,6 +91,44 @@ class SvoShopMenu(
 
     fun getStatus(): Int {
         return statusData.get()
+    }
+
+    fun getTab(): Int {
+        return tabData.get()
+    }
+
+    fun getPage(): Int {
+        return pageData.get()
+    }
+
+    fun handleClientAction(tabIndex: Int, pageIndex: Int) {
+        tabData.set(tabIndex)
+        pageData.set(pageIndex)
+        loadPage()
+        broadcastChanges()
+    }
+
+    private fun loadPage() {
+        if (shopInventory is ItemStackHandler) {
+            val tabs = blockEntity.getShopTabs()
+            val tabIndex = tabData.get()
+            val pageIndex = pageData.get()
+
+            if (tabIndex in tabs.indices) {
+                val items = tabs[tabIndex].items
+                val start = pageIndex * 27
+
+                for (i in 0 until 27) {
+                    if (start + i < items.size) {
+                        shopInventory.setStackInSlot(i, items[start + i])
+                    } else {
+                        shopInventory.setStackInSlot(i, ItemStack.EMPTY)
+                    }
+                }
+            } else {
+                for (i in 0 until 27) shopInventory.setStackInSlot(i, ItemStack.EMPTY)
+            }
+        }
     }
 
     override fun broadcastChanges() {

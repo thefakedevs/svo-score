@@ -17,6 +17,7 @@ import net.minecraftforge.items.IItemHandler
 import net.minecraftforge.items.ItemStackHandler
 import ru.lavafrai.svogame.score.Registration
 import ru.lavafrai.svogame.score.economy.PlayerBalanceManager
+import ru.lavafrai.svogame.score.economy.ShopTab
 import ru.lavafrai.svogame.score.gui.ShopTransactionResult
 import ru.lavafrai.svogame.score.gui.SvoShopMenu
 import net.minecraft.world.item.Items
@@ -38,17 +39,37 @@ class SvoShopBlockEntity(
     }
 
     override fun createMenu(pContainerId: Int, pPlayerInventory: Inventory, pPlayer: Player): AbstractContainerMenu {
-        return SvoShopMenu(pContainerId, pPlayerInventory, this, createShopFor(pPlayer))
+        return SvoShopMenu(pContainerId, pPlayerInventory, this)
     }
 
-    @Suppress("UNUSED_PARAMETER")
-    private fun createShopFor(player: Player): IItemHandler {
-        val shop = ItemStackHandler(27)
-        shop.setStackInSlot(0, createTradeItem(Items.DIAMOND, 1, 1000))
-        shop.setStackInSlot(1, createTradeItem(Items.GOLD_INGOT, 2, 100))
-        shop.setStackInSlot(2, createTradeItem(Items.APPLE, 3, 10))
+    fun getShopTabs(): List<ShopTab> {
+        val resources = listOf(
+            createTradeItem(Items.DIAMOND, 1, 1000),
+            createTradeItem(Items.GOLD_INGOT, 2, 100),
+            createTradeItem(Items.IRON_INGOT, 4, 50),
+            createTradeItem(Items.COAL, 16, 20)
+        )
 
-        return shop
+        val food = listOf(
+            createTradeItem(Items.APPLE, 3, 10),
+            createTradeItem(Items.BREAD, 2, 5),
+            createTradeItem(Items.COOKED_BEEF, 1, 15)
+        )
+
+        val combat = listOf(
+            createTradeItem(Items.IRON_SWORD, 1, 200),
+            createTradeItem(Items.SHIELD, 1, 150),
+            createTradeItem(Items.BOW, 1, 100),
+            createTradeItem(Items.ARROW, 16, 40)
+        )
+        // Add dummy items to test pagination
+        val filler = (1..50).map { createTradeItem(Items.STICK, it, 1) }
+
+        return listOf(
+            ShopTab(ItemStack(Items.DIAMOND), Component.literal("Resources"), resources + filler),
+            ShopTab(ItemStack(Items.APPLE), Component.literal("Food"), food),
+            ShopTab(ItemStack(Items.IRON_SWORD), Component.literal("Combat"), combat)
+        )
     }
 
     private fun createTradeItem(item: Item, count: Int, price: Int): ItemStack {

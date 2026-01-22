@@ -1,0 +1,31 @@
+package ru.lavafrai.svogame.score.network
+
+import net.minecraft.resources.ResourceLocation
+import net.minecraftforge.network.NetworkRegistry
+import net.minecraftforge.network.simple.SimpleChannel
+import ru.lavafrai.svogame.score.SvoScoreMod
+import ru.lavafrai.svogame.score.network.packets.ShopActionPacket
+
+object ScoreNetwork {
+    private const val PROTOCOL_VERSION = "1"
+    val CHANNEL: SimpleChannel = NetworkRegistry.newSimpleChannel(
+        ResourceLocation(SvoScoreMod.MODID, "main"),
+        { PROTOCOL_VERSION },
+        { it == PROTOCOL_VERSION },
+        { it == PROTOCOL_VERSION }
+    )
+
+    private var packetId = 0
+    private fun nextId() = packetId++
+
+    fun register() {
+        CHANNEL.registerMessage(
+            nextId(),
+            ShopActionPacket::class.java,
+            ShopActionPacket::encode,
+            ShopActionPacket::decode,
+            ShopActionPacket::handle
+        )
+    }
+}
+
