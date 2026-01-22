@@ -8,12 +8,14 @@ import ru.lavafrai.svogame.score.economy.PlayerBalanceManager
 import net.minecraftforge.event.RegisterCommandsEvent
 import ru.lavafrai.svogame.metrics.api.SvoFragEvent
 import ru.lavafrai.svogame.score.commands.BalanceCommand
+import ru.lavafrai.svogame.score.commands.SvoCommand
 
 @Mod.EventBusSubscriber(modid = SvoScoreMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 object ScoreEventHandler {
     @SubscribeEvent
     fun onRegisterCommands(event: RegisterCommandsEvent) {
         BalanceCommand.register(event.dispatcher)
+        SvoCommand.register(event.dispatcher)
     }
 
     @SubscribeEvent

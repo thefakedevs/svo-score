@@ -17,6 +17,7 @@ import net.minecraftforge.items.IItemHandler
 import net.minecraftforge.items.ItemStackHandler
 import ru.lavafrai.svogame.score.Registration
 import ru.lavafrai.svogame.score.economy.PlayerBalanceManager
+import ru.lavafrai.svogame.score.economy.ShopConfigManager
 import ru.lavafrai.svogame.score.economy.ShopTab
 import ru.lavafrai.svogame.score.gui.ShopTransactionResult
 import ru.lavafrai.svogame.score.gui.SvoShopMenu
@@ -43,33 +44,11 @@ class SvoShopBlockEntity(
     }
 
     fun getShopTabs(): List<ShopTab> {
-        val resources = listOf(
-            createTradeItem(Items.DIAMOND, 1, 1000),
-            createTradeItem(Items.GOLD_INGOT, 2, 100),
-            createTradeItem(Items.IRON_INGOT, 4, 50),
-            createTradeItem(Items.COAL, 16, 20)
-        )
+        return ShopConfigManager.getTabs()
+    }
 
-        val food = listOf(
-            createTradeItem(Items.APPLE, 3, 10),
-            createTradeItem(Items.BREAD, 2, 5),
-            createTradeItem(Items.COOKED_BEEF, 1, 15)
-        )
-
-        val combat = listOf(
-            createTradeItem(Items.IRON_SWORD, 1, 200),
-            createTradeItem(Items.SHIELD, 1, 150),
-            createTradeItem(Items.BOW, 1, 100),
-            createTradeItem(Items.ARROW, 16, 40)
-        )
-        // Add dummy items to test pagination
-        val filler = (1..50).map { createTradeItem(Items.STICK, it, 1) }
-
-        return listOf(
-            ShopTab(ItemStack(Items.DIAMOND), Component.literal("Resources"), resources + filler),
-            ShopTab(ItemStack(Items.APPLE), Component.literal("Food"), food),
-            ShopTab(ItemStack(Items.IRON_SWORD), Component.literal("Combat"), combat)
-        )
+    fun getVisibleTabs(player: Player): List<ShopTab> {
+        return ShopConfigManager.getFilteredTabs(player)
     }
 
     private fun createTradeItem(item: Item, count: Int, price: Int): ItemStack {
@@ -90,12 +69,26 @@ class SvoShopBlockEntity(
         return stack
     }
 
+    fun canBuy(player: Player, item: ItemStack): Boolean {
+        val tag = item.tag
+        if (tag != null && tag.contains("svo_shop_filters", 9)) {
+            val filtersList = tag.getList("svo_shop_filters", 8)
+            if (filtersList.isNotEmpty()) {
+                val filters = filtersList.map { it.asString }
+                if (!ShopConfigManager.checkFilters(player, filters)) return false
+            }
+        }
+        return true
+    }
+
+
     fun canBuy(player: Player): Boolean {
+        // Deprecated, use with Item
         return true
     }
 
     fun processTransaction(player: Player, item: ItemStack): ShopTransactionResult {
-        if (!canBuy(player)) return ShopTransactionResult.PERMISSION_DENIED
+        if (!canBuy(player, item)) return ShopTransactionResult.PERMISSION_DENIED
 
         val price = item.tag?.getInt("price") ?: 0
 
@@ -106,7 +99,24 @@ class SvoShopBlockEntity(
                 return ShopTransactionResult.NOT_ENOUGH_MONEY
             }
 
-            if (!player.inventory.add(item.copy())) {
+            val boughtItem = item.copy()
+            val tag = boughtItem.tag
+            if (tag != null) {
+                tag.remove("price")
+                tag.remove("svo_shop_filters")
+
+                if (tag.contains("display", 10)) {
+                    val display = tag.getCompound("display")
+                    if (display.contains("Lore", 9)) {
+                        val lore = display.getList("Lore", 8)
+                        if (lore.isNotEmpty()) {
+                            lore.removeAt(lore.size - 1)
+                        }
+                    }
+                }
+            }
+
+            if (!player.inventory.add(boughtItem)) {
                 return ShopTransactionResult.NO_SPACE
             }
 

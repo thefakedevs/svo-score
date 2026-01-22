@@ -24,7 +24,7 @@ class SvoShopMenu(
     private val shopInventory: IItemHandler = ItemStackHandler(27)
 ): AbstractContainerMenu(Registration.SVO_SHOP_MENU, pContainerId) {
     private val levelAccess = ContainerLevelAccess.create(blockEntity.level!!, blockEntity.blockPos)
-    private val player = inv.player
+    val player = inv.player
     private val balanceData = DataSlot.standalone()
     private val statusData = DataSlot.standalone()
     private val tabData = DataSlot.standalone()
@@ -68,7 +68,7 @@ class SvoShopMenu(
                 if (getSlot(pSlotId).hasItem()) {
                     val item = getSlot(pSlotId).item
 
-                    if (!blockEntity.canBuy(pPlayer)) {
+                    if (!blockEntity.canBuy(pPlayer, item)) {
                         setStatus(ShopTransactionResult.PERMISSION_DENIED)
                         return
                     }
@@ -110,17 +110,20 @@ class SvoShopMenu(
 
     private fun loadPage() {
         if (shopInventory is ItemStackHandler) {
-            val tabs = blockEntity.getShopTabs()
+            val tabs = blockEntity.getVisibleTabs(player)
             val tabIndex = tabData.get()
             val pageIndex = pageData.get()
 
             if (tabIndex in tabs.indices) {
-                val items = tabs[tabIndex].items
+                val allItems = tabs[tabIndex].items
+                // Only show allowed items
+                val allowedItems = allItems.filter { blockEntity.canBuy(player, it) }
+                
                 val start = pageIndex * 27
-
+                
                 for (i in 0 until 27) {
-                    if (start + i < items.size) {
-                        shopInventory.setStackInSlot(i, items[start + i])
+                    if (start + i < allowedItems.size) {
+                        shopInventory.setStackInSlot(i, allowedItems[start + i])
                     } else {
                         shopInventory.setStackInSlot(i, ItemStack.EMPTY)
                     }

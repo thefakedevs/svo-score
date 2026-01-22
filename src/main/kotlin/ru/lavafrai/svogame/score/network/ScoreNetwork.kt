@@ -5,6 +5,7 @@ import net.minecraftforge.network.NetworkRegistry
 import net.minecraftforge.network.simple.SimpleChannel
 import ru.lavafrai.svogame.score.SvoScoreMod
 import ru.lavafrai.svogame.score.network.packets.ShopActionPacket
+import ru.lavafrai.svogame.score.network.packets.ShopContentPacket
 
 object ScoreNetwork {
     private const val PROTOCOL_VERSION = "1"
@@ -26,6 +27,12 @@ object ScoreNetwork {
             ShopActionPacket::decode,
             ShopActionPacket::handle
         )
+        CHANNEL.registerMessage(
+            nextId(),
+            ShopContentPacket::class.java,
+            ShopContentPacket::encode,
+            ShopContentPacket::decode,
+            ShopContentPacket::handle
+        )
     }
 }
-

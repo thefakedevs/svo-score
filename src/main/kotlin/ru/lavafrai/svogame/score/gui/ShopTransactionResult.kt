@@ -8,7 +8,7 @@ enum class ShopTransactionResult(val id: Int) {
 
     companion object {
         fun fromId(id: Int): ShopTransactionResult? {
-            return ShopTransactionResult.entries.find { it.id == id }
+            return values().find { it.id == id }
         }
     }
 }

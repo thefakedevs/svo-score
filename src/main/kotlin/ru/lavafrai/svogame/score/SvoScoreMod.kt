@@ -7,6 +7,7 @@ import net.minecraft.client.gui.screens.MenuScreens
 import net.minecraftforge.fml.common.Mod
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent
+import ru.lavafrai.svogame.score.economy.ShopConfigManager
 import ru.lavafrai.svogame.score.gui.SvoShopScreen
 import ru.lavafrai.svogame.score.network.ScoreNetwork
 import thedarkcolour.kotlinforforge.forge.MOD_BUS
@@ -33,6 +34,7 @@ class SvoScoreMod {
 
     private fun commonSetup(event: FMLCommonSetupEvent) {
         ScoreNetwork.register()
+        ShopConfigManager.load()
         LOGGER.info("Score mod started.")
     }
 

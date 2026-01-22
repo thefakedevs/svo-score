@@ -56,7 +56,7 @@ class SvoShopScreen(
     }
 
     private fun renderTabsTooltips(guiGraphics: GuiGraphics, mouseX: Int, mouseY: Int) {
-        val tabs = menu.blockEntity.getShopTabs()
+        val tabs = menu.blockEntity.getVisibleTabs(menu.player)
         val x = (width - imageWidth) / 2
         val y = (height - imageHeight) / 2
 
@@ -74,7 +74,7 @@ class SvoShopScreen(
 
     // Replace renderTabs with integration in renderBg for layering
     private fun renderTabs(guiGraphics: GuiGraphics, selected: Boolean) {
-        val tabs = menu.blockEntity.getShopTabs()
+        val tabs = menu.blockEntity.getVisibleTabs(menu.player)
         val currentTab = menu.getTab()
         val x = (width - imageWidth) / 2
         val y = (height - imageHeight) / 2 + 1
@@ -127,7 +127,7 @@ class SvoShopScreen(
     }
 
     private fun renderPagination(guiGraphics: GuiGraphics, mouseX: Int, mouseY: Int) {
-        val tabs = menu.blockEntity.getShopTabs()
+        val tabs = menu.blockEntity.getVisibleTabs(menu.player)
         val currentTab = menu.getTab()
         val currentPage = menu.getPage()
 
@@ -172,7 +172,7 @@ class SvoShopScreen(
     }
 
     private fun handleTabClick(mouseX: Double, mouseY: Double): Boolean {
-        val tabs = menu.blockEntity.getShopTabs()
+        val tabs = menu.blockEntity.getVisibleTabs(menu.player)
         val x = leftPos
         val y = topPos
 
@@ -196,7 +196,7 @@ class SvoShopScreen(
     }
 
     private fun handlePaginationClick(mouseX: Double, mouseY: Double): Boolean {
-        val tabs = menu.blockEntity.getShopTabs()
+        val tabs = menu.blockEntity.getVisibleTabs(menu.player)
         val currentTab = menu.getTab()
         val currentPage = menu.getPage()
 

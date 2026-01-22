@@ -6,6 +6,6 @@ import net.minecraft.world.item.ItemStack
 data class ShopTab(
     val icon: ItemStack,
     val name: Component,
+    val filters: List<String>,
     val items: List<ItemStack>
 )
-
