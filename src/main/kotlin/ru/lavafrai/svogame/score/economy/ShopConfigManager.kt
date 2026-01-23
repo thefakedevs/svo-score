@@ -13,8 +13,10 @@ import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
 import net.minecraftforge.fml.loading.FMLPaths
 import net.minecraftforge.registries.ForgeRegistries
+import org.slf4j.LoggerFactory
 
 object ShopConfigManager {
+    private val LOGGER = LoggerFactory.getLogger(ShopConfigManager::class.java)
     private val gson: Gson = GsonBuilder().setPrettyPrinting().create()
     private val configFile = FMLPaths.CONFIGDIR.get().resolve("svo_shop.json").toFile()
 
@@ -32,18 +34,19 @@ object ShopConfigManager {
         return cachedTabs.mapNotNull { tab ->
             if (tab.filters.isNotEmpty() && !checkFilters(player, tab.filters)) return@mapNotNull null
 
-            val validItems = tab.items.mapNotNull { item ->
-                if (shouldFilterItem(player, item)) return@mapNotNull null
-                val stack = item.copy()
-                stack
+            val validProducts = tab.products.mapNotNull { product ->
+                if (product.filters.isNotEmpty() && !checkFilters(player, product.filters)) {
+                    return@mapNotNull null
+                }
+                product
             }
 
-            if (validItems.isEmpty()) return@mapNotNull null
+            if (validProducts.isEmpty()) return@mapNotNull null
 
-            ShopTab(tab.icon, tab.name, listOf(), validItems)
+            ShopTab(tab.icon, tab.name, listOf(), validProducts)
         }
     }
-
+    
     private fun shouldFilterItem(player: Player, item: ItemStack): Boolean {
         val tag = item.tag ?: return false
         if (!tag.contains("svo_shop_filters", 9)) return false
@@ -73,13 +76,34 @@ object ShopConfigManager {
 
     fun load() {
         if (!configFile.exists()) {
+            LOGGER.info("Config file not found, creating default config at: ${configFile.absolutePath}")
             createDefaultConfig()
         }
 
         try {
+            LOGGER.info("Loading shop configuration from: ${configFile.absolutePath}")
             val config = gson.fromJson(configFile.readText(), ShopConfig::class.java)
+            
+            LOGGER.info("Loaded ${config.spawnPlatforms.size} spawn platforms")
+            // Загрузка платформ спавна
+            val platforms = config.spawnPlatforms.map { platformConfig ->
+                SpawnPlatform.create(
+                    name = platformConfig.name,
+                    category = platformConfig.category,
+                    x = platformConfig.x,
+                    y = platformConfig.y,
+                    z = platformConfig.z,
+                    worldLocation = ResourceLocation(platformConfig.world),
+                    checkRadius = platformConfig.checkRadius
+                )
+            }
+            SpawnPlatformManager.setPlatforms(platforms)
+            
+            LOGGER.info("Parsing ${config.tabs.size} shop tabs")
             cachedTabs = parseConfig(config)
+            LOGGER.info("Successfully loaded ${cachedTabs.size} shop tabs with ${cachedTabs.sumOf { it.products.size }} products")
         } catch (e: Exception) {
+            LOGGER.error("Failed to load shop configuration", e)
             e.printStackTrace()
             throw e
         }
@@ -87,24 +111,68 @@ object ShopConfigManager {
 
     private fun createDefaultConfig() {
         val default = ShopConfig(
-            listOf(
-                ShopTabConfig("resources", "Resources", "minecraft:diamond", items = listOf(
-                    ShopItemConfig("minecraft:diamond", 1, 1000),
-                    ShopItemConfig("minecraft:gold_ingot", 2, 100),
-                    ShopItemConfig("minecraft:iron_ingot", 4, 50),
-                    ShopItemConfig("minecraft:coal", 16, 20)
+            tabs = listOf(
+                ShopTabConfig("resources", "Resources", "minecraft:diamond", products = listOf(
+                    ShopProductConfig(type = "item", item = "minecraft:diamond", count = 1, price = 1000),
+                    ShopProductConfig(type = "item", item = "minecraft:gold_ingot", count = 2, price = 100),
+                    ShopProductConfig(type = "item", item = "minecraft:iron_ingot", count = 4, price = 50),
+                    ShopProductConfig(type = "item", item = "minecraft:coal", count = 16, price = 20)
                 )),
-                ShopTabConfig("food", "Food", "minecraft:apple", items = listOf(
-                    ShopItemConfig("minecraft:apple", 3, 10),
-                    ShopItemConfig("minecraft:bread", 2, 5),
-                    ShopItemConfig("minecraft:cooked_beef", 1, 15)
+                ShopTabConfig("food", "Food", "minecraft:apple", products = listOf(
+                    ShopProductConfig(type = "item", item = "minecraft:apple", count = 3, price = 10),
+                    ShopProductConfig(type = "item", item = "minecraft:bread", count = 2, price = 5),
+                    ShopProductConfig(type = "item", item = "minecraft:cooked_beef", count = 1, price = 15)
                 )),
-                ShopTabConfig("combat", "Combat", "minecraft:iron_sword", items = listOf(
-                    ShopItemConfig("minecraft:iron_sword", 1, 200),
-                    ShopItemConfig("minecraft:shield", 1, 150),
-                    ShopItemConfig("minecraft:bow", 1, 100),
-                    ShopItemConfig("minecraft:arrow", 16, 40)
+                ShopTabConfig("combat", "Combat", "minecraft:iron_sword", products = listOf(
+                    ShopProductConfig(type = "item", item = "minecraft:iron_sword", count = 1, price = 200),
+                    ShopProductConfig(type = "item", item = "minecraft:shield", count = 1, price = 150),
+                    ShopProductConfig(type = "item", item = "minecraft:bow", count = 1, price = 100),
+                    ShopProductConfig(type = "item", item = "minecraft:arrow", count = 16, price = 40)
+                )),
+                ShopTabConfig("entities", "Entities", "minecraft:saddle", products = listOf(
+                    ShopProductConfig(
+                        type = "entity",
+                        entityType = "minecraft:horse",
+                        displayItem = "minecraft:saddle",
+                        displayCount = 1,
+                        spawnCategories = listOf("animals"),
+                        price = 500,
+                        filters = listOf(),
+                        nbt = "{Tame:1b,CustomName:'{\"text\":\"Боевой конь\"}',Attributes:[{Name:\"generic.movement_speed\",Base:0.35}]}",
+                        lore = listOf("Прирученная лошадь", "Увеличенная скорость")
+                    ),
+                    ShopProductConfig(
+                        type = "entity",
+                        entityType = "minecraft:cow",
+                        displayItem = "minecraft:leather",
+                        displayCount = 1,
+                        spawnCategories = listOf("animals"),
+                        price = 100,
+                        filters = listOf(),
+                        nbt = "{CustomName:'{\"text\":\"Молочная корова\"}'}",
+                        lore = listOf("Корова для фермы")
+                    )
                 ))
+            ),
+            spawnPlatforms = listOf(
+                SpawnPlatformConfig(
+                    name = "Платформа животных 1",
+                    category = "animals",
+                    x = 0.5,
+                    y = 64.0,
+                    z = 0.5,
+                    world = "minecraft:overworld",
+                    checkRadius = 5.0
+                ),
+                SpawnPlatformConfig(
+                    name = "Платформа животных 2",
+                    category = "animals",
+                    x = 10.5,
+                    y = 64.0,
+                    z = 0.5,
+                    world = "minecraft:overworld",
+                    checkRadius = 5.0
+                )
             )
         )
         configFile.parentFile.mkdirs()
@@ -113,59 +181,92 @@ object ShopConfigManager {
 
     private fun parseConfig(config: ShopConfig): List<ShopTab> {
         return config.tabs.map { tabConfig ->
+            LOGGER.debug("Parsing tab: ${tabConfig.name} with ${tabConfig.products.size} products")
             for (filter in tabConfig.filters) validateFilter(filter)
 
             val iconItem = ForgeRegistries.ITEMS.getValue(ResourceLocation(tabConfig.icon)) ?: net.minecraft.world.item.Items.BARRIER
-            val items = tabConfig.items.mapNotNull { itemConfig ->
-                val item = ForgeRegistries.ITEMS.getValue(ResourceLocation(itemConfig.item)) ?: return@mapNotNull null
-                val stack = ItemStack(item, itemConfig.count)
-
-                if (itemConfig.nbt != null) {
-                    try {
-                        val tag = TagParser.parseTag(itemConfig.nbt)
-                        stack.tag = tag
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                    }
-                }
-
-                // Добавляем пользовательский lore
-                val tag = stack.orCreateTag
-                if (itemConfig.lore.isNotEmpty()) {
-                    val display = if (tag.contains("display", 10)) tag.getCompound("display") else {
-                        val d = CompoundTag()
-                        tag.put("display", d)
-                        d
-                    }
-
-                    val loreList = if (display.contains("Lore", 9)) display.getList("Lore", 8) else {
-                        val newLore = ListTag()
-                        display.put("Lore", newLore)
-                        newLore
-                    }
-
-                    itemConfig.lore.forEach {
-                        loreList.add(StringTag.valueOf(Component.Serializer.toJson(Component.literal(it))))
-                    }
-                }
-
-                // Добавляем цену и форматируем для магазина через сервис
-                ShopTransactionService.formatTradeItem(stack, itemConfig.price)
-
-                // Добавляем фильтры
-                if (itemConfig.filters.isNotEmpty()) {
-                    val filtersList = ListTag()
-                    itemConfig.filters.forEach {
-                        validateFilter(it)
-                        filtersList.add(StringTag.valueOf(it))
-                    }
-                    tag.put("svo_shop_filters", filtersList)
-                }
-
-                stack
+            val products = tabConfig.products.mapNotNull { productConfig ->
+                parseProduct(productConfig)
             }
-            ShopTab(ItemStack(iconItem), Component.literal(tabConfig.name), tabConfig.filters, items)
+            
+            LOGGER.debug("Tab ${tabConfig.name} has ${products.size} valid products after parsing")
+            ShopTab(ItemStack(iconItem), Component.literal(tabConfig.name), tabConfig.filters, products)
         }
+    }
+    
+    private fun parseProduct(config: ShopProductConfig): ShopProduct? {
+        return when (config.type) {
+            "item" -> parseItemProduct(config)
+            "entity" -> parseEntityProduct(config)
+            else -> {
+                throw RuntimeException("Unknown product type: ${config.type}")
+            }
+        }
+    }
+    
+    private fun parseItemProduct(config: ShopProductConfig): ShopProduct.ItemProduct? {
+        if (config.item == null) {
+            throw RuntimeException("Item product must have 'item' field")
+        }
+        
+        val item = ForgeRegistries.ITEMS.getValue(ResourceLocation(config.item))
+        if (item == null) {
+            LOGGER.warn("Item not found in registry: ${config.item}")
+            return null
+        }
+        val stack = ItemStack(item, config.count)
+        
+        if (config.nbt != null) {
+            try {
+                val tag = TagParser.parseTag(config.nbt)
+                stack.tag = tag
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+        
+        return ShopProduct.ItemProduct(
+            itemStack = stack,
+            price = config.price,
+            filters = config.filters,
+            lore = config.lore
+        )
+    }
+    
+    private fun parseEntityProduct(config: ShopProductConfig): ShopProduct.EntityProduct? {
+        if (config.entityType == null) {
+            throw RuntimeException("Entity product must have 'entityType' field")
+        }
+        
+        if (config.spawnCategories.isEmpty()) {
+            throw RuntimeException("Entity product must have 'spawnCategories' field")
+        }
+        
+        val displayItemName = config.displayItem ?: config.entityType
+        LOGGER.debug("Parsing entity product: ${config.entityType}, displayItem: $displayItemName")
+        val displayItem = ForgeRegistries.ITEMS.getValue(ResourceLocation(displayItemName)) 
+            ?: ForgeRegistries.ITEMS.getValue(ResourceLocation("minecraft:barrier"))
+            ?: net.minecraft.world.item.Items.BARRIER
+        val displayStack = ItemStack(displayItem, config.displayCount)
+        
+        val nbtTag = if (config.nbt != null) {
+            try {
+                TagParser.parseTag(config.nbt)
+            } catch (e: Exception) {
+                e.printStackTrace()
+                null
+            }
+        } else null
+        
+        return ShopProduct.EntityProduct(
+            entityType = ResourceLocation(config.entityType),
+            displayItem = displayStack,
+            spawnCategories = config.spawnCategories,
+            nbt = nbtTag,
+            price = config.price,
+            filters = config.filters,
+            lore = config.lore
+        )
     }
 
     private fun validateFilter(filter: String) {

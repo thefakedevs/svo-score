@@ -14,6 +14,7 @@ import net.minecraftforge.items.SlotItemHandler
 import ru.lavafrai.svogame.score.Registration
 import ru.lavafrai.svogame.score.blocks.SvoShopBlockEntity
 import ru.lavafrai.svogame.score.economy.PlayerBalanceManager
+import ru.lavafrai.svogame.score.economy.ShopTransactionService
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.inventory.DataSlot
 
@@ -66,15 +67,23 @@ class SvoShopMenu(
         if (pSlotId in TE_INVENTORY_FIRST_SLOT_INDEX until TE_INVENTORY_FIRST_SLOT_INDEX + TE_INVENTORY_SLOT_COUNT) {
             if (!pPlayer.level().isClientSide) {
                 if (getSlot(pSlotId).hasItem()) {
-                    val item = getSlot(pSlotId).item
-
-                    if (!blockEntity.canBuy(pPlayer, item)) {
-                        setStatus(ShopTransactionResult.PERMISSION_DENIED)
-                        return
+                    // Найти соответствующий ShopProduct по индексу слота
+                    val slotIndex = pSlotId - TE_INVENTORY_FIRST_SLOT_INDEX
+                    val tabs = blockEntity.getVisibleTabs(pPlayer)
+                    val tabIndex = tabData.get()
+                    val pageIndex = pageData.get()
+                    
+                    if (tabIndex in tabs.indices) {
+                        val allItems = tabs[tabIndex].products
+                        val allowedItems = allItems.filter { blockEntity.canBuy(pPlayer, it) }
+                        val productIndex = pageIndex * 27 + slotIndex
+                        
+                        if (productIndex in allowedItems.indices) {
+                            val product = allowedItems[productIndex]
+                            val result = blockEntity.processTransaction(pPlayer, product)
+                            setStatus(result)
+                        }
                     }
-
-                    val result = blockEntity.processTransaction(pPlayer, item)
-                    setStatus(result)
                 }
             }
             return
@@ -115,7 +124,7 @@ class SvoShopMenu(
             val pageIndex = pageData.get()
 
             if (tabIndex in tabs.indices) {
-                val allItems = tabs[tabIndex].items
+                val allItems = tabs[tabIndex].products
                 // Only show allowed items
                 val allowedItems = allItems.filter { blockEntity.canBuy(player, it) }
                 
@@ -123,7 +132,7 @@ class SvoShopMenu(
                 
                 for (i in 0 until 27) {
                     if (start + i < allowedItems.size) {
-                        shopInventory.setStackInSlot(i, allowedItems[start + i])
+                        shopInventory.setStackInSlot(i, ShopTransactionService.formatTradeProduct(allowedItems[start + i]))
                     } else {
                         shopInventory.setStackInSlot(i, ItemStack.EMPTY)
                     }

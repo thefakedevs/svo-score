@@ -18,6 +18,7 @@ import net.minecraftforge.items.ItemStackHandler
 import ru.lavafrai.svogame.score.Registration
 import ru.lavafrai.svogame.score.economy.PlayerBalanceManager
 import ru.lavafrai.svogame.score.economy.ShopConfigManager
+import ru.lavafrai.svogame.score.economy.ShopProduct
 import ru.lavafrai.svogame.score.economy.ShopTab
 import ru.lavafrai.svogame.score.economy.ShopTransactionService
 import ru.lavafrai.svogame.score.gui.ShopTransactionResult
@@ -56,12 +57,18 @@ class SvoShopBlockEntity(
         return ShopTransactionService.canPurchase(player, item)
     }
 
-
-    fun canBuy(player: Player): Boolean {
-        // Deprecated, use with Item
-        return true
+    fun canBuy(player: Player, product: ShopProduct): Boolean {
+        return ShopTransactionService.canPurchase(player, product)
     }
 
+    fun processTransaction(player: Player, product: ShopProduct): ShopTransactionResult {
+        if (player is ServerPlayer) {
+            return ShopTransactionService.processTransaction(player, product, player.level() as ServerLevel)
+        }
+        return ShopTransactionResult.PERMISSION_DENIED
+    }
+    
+    // Legacy method for backward compatibility
     fun processTransaction(player: Player, item: ItemStack): ShopTransactionResult {
         if (player is ServerPlayer) {
             return ShopTransactionService.processTransaction(player, item, player.level() as ServerLevel)

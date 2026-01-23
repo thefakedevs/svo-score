@@ -132,7 +132,7 @@ class SvoShopScreen(
         val currentPage = menu.getPage()
 
         if (currentTab !in tabs.indices) return
-        val totalItems = tabs[currentTab].items.size
+        val totalItems = tabs[currentTab].products.size
         val totalPages = (totalItems + 26) / 27
 
         // Right alignment coordinates
@@ -201,7 +201,7 @@ class SvoShopScreen(
         val currentPage = menu.getPage()
 
         if (currentTab !in tabs.indices) return false
-        val totalItems = tabs[currentTab].items.size
+        val totalItems = tabs[currentTab].products.size
         val totalPages = (totalItems + 26) / 27
 
         // Match renderPagination coordinates
@@ -276,6 +276,17 @@ class SvoShopScreen(
             ShopTransactionResult.NOT_ENOUGH_MONEY -> Component.translatable("gui.score.shop.transaction.not_enough_money").withStyle(net.minecraft.ChatFormatting.RED)
             ShopTransactionResult.NO_SPACE -> Component.translatable("gui.score.shop.transaction.no_space").withStyle(net.minecraft.ChatFormatting.RED)
             ShopTransactionResult.PERMISSION_DENIED -> Component.translatable("gui.score.shop.transaction.permission_denied").withStyle(net.minecraft.ChatFormatting.RED)
+            ShopTransactionResult.WORLD_NOT_LOADED -> Component.translatable("gui.score.shop.transaction.world_not_loaded").withStyle(net.minecraft.ChatFormatting.RED)
+            ShopTransactionResult.ENTITY_SPAWN_FAILED -> Component.translatable("gui.score.shop.transaction.entity_spawn_failed").withStyle(net.minecraft.ChatFormatting.RED)
+            is ShopTransactionResult.EntitySpawned -> Component.literal("Ваш ${status.entityName} появился на платформе ${status.platformName}").withStyle(net.minecraft.ChatFormatting.GREEN)
+            is ShopTransactionResult.SPAWN_PLATFORM_OCCUPIED -> {
+                val categories = status.categories.joinToString(", ")
+                Component.literal("Не удалось найти свободную платформу типа $categories. Освободите хотя бы одну, чтобы совершить покупку").withStyle(net.minecraft.ChatFormatting.RED)
+            }
+            is ShopTransactionResult.NO_SPAWN_PLATFORMS -> {
+                val categories = status.categories.joinToString(", ")
+                Component.literal("Не настроены платформы спавна для категорий: $categories").withStyle(net.minecraft.ChatFormatting.RED)
+            }
         }
     }
 

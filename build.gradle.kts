@@ -103,6 +103,12 @@ dependencies {
     implementation(fg.deobf("ru.lavafrai.svogame:svocraft:1.0-SNAPSHOT-da62325"))
     implementation("ru.lavafrai.svogame.runtime:svoruntime:1.0.0-8534f90")
     implementation(fg.deobf("ru.lavafrai.svogame:metrics:1.0-SNAPSHOT-e2fec57"))
+    
+    // Testing dependencies
+    testImplementation("io.kotest:kotest-runner-junit5:5.8.0")
+    testImplementation("io.kotest:kotest-assertions-core:5.8.0")
+    testImplementation("io.kotest:kotest-property:5.8.0")
+    testImplementation("io.mockk:mockk:1.13.8")
 }
 
 tasks.withType<ProcessResources> {
@@ -138,6 +144,10 @@ tasks.withType<Jar> {
                 "Implementation-Timestamp" to SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ").format(Date())
         ))
     }
+}
+
+tasks.withType<Test> {
+    useJUnitPlatform()
 }
 
 afterEvaluate {

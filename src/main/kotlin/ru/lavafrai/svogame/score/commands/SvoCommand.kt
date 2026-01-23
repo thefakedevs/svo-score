@@ -10,7 +10,7 @@ import net.minecraft.network.chat.ClickEvent
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.HoverEvent
 import net.minecraftforge.registries.ForgeRegistries
-import ru.lavafrai.svogame.score.economy.ShopItemConfig
+import ru.lavafrai.svogame.score.economy.ShopProductConfig
 
 object SvoCommand {
     private val gson = GsonBuilder().setPrettyPrinting().create()
@@ -62,7 +62,8 @@ object SvoCommand {
 
         val finalTag = exportStack.tag
 
-        val config = ShopItemConfig(
+        val config = ShopProductConfig(
+            type = "item",
             item = itemId,
             count = exportStack.count,
             price = 100,
