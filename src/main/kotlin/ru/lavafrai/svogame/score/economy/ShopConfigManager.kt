@@ -129,9 +129,30 @@ object ShopConfigManager {
                     }
                 }
 
+                // Добавляем пользовательский lore
                 val tag = stack.orCreateTag
-                tag.putInt("price", itemConfig.price)
+                if (itemConfig.lore.isNotEmpty()) {
+                    val display = if (tag.contains("display", 10)) tag.getCompound("display") else {
+                        val d = CompoundTag()
+                        tag.put("display", d)
+                        d
+                    }
 
+                    val loreList = if (display.contains("Lore", 9)) display.getList("Lore", 8) else {
+                        val newLore = ListTag()
+                        display.put("Lore", newLore)
+                        newLore
+                    }
+
+                    itemConfig.lore.forEach {
+                        loreList.add(StringTag.valueOf(Component.Serializer.toJson(Component.literal(it))))
+                    }
+                }
+
+                // Добавляем цену и форматируем для магазина через сервис
+                ShopTransactionService.formatTradeItem(stack, itemConfig.price)
+
+                // Добавляем фильтры
                 if (itemConfig.filters.isNotEmpty()) {
                     val filtersList = ListTag()
                     itemConfig.filters.forEach {
@@ -140,21 +161,6 @@ object ShopConfigManager {
                     }
                     tag.put("svo_shop_filters", filtersList)
                 }
-
-                val display = if (tag.contains("display", 10)) tag.getCompound("display") else {
-                    val d = CompoundTag()
-                    tag.put("display", d)
-                    d
-                }
-
-                val loreList = if (display.contains("Lore", 9)) display.getList("Lore", 8) else ListTag()
-                if (!display.contains("Lore")) display.put("Lore", loreList)
-
-                itemConfig.lore.forEach {
-                    loreList.add(StringTag.valueOf(Component.Serializer.toJson(Component.literal(it))))
-                }
-
-                loreList.add(StringTag.valueOf(Component.Serializer.toJson(Component.translatable("gui.score.shop.price", itemConfig.price).withStyle(ChatFormatting.GOLD))))
 
                 stack
             }
