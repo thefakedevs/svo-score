@@ -67,12 +67,4 @@ class SvoShopBlockEntity(
         }
         return ShopTransactionResult.PERMISSION_DENIED
     }
-    
-    // Legacy method for backward compatibility
-    fun processTransaction(player: Player, item: ItemStack): ShopTransactionResult {
-        if (player is ServerPlayer) {
-            return ShopTransactionService.processTransaction(player, item, player.level() as ServerLevel)
-        }
-        return ShopTransactionResult.PERMISSION_DENIED
-    }
 }

@@ -20,6 +20,14 @@ object SpawnPlatformManager {
     }
     
     /**
+     * Получает текущий список платформ
+     * @return Список платформ
+     */
+    fun getPlatforms(): List<SpawnPlatform> {
+        return platforms
+    }
+    
+    /**
      * Получает следующую доступную платформу для указанных категорий
      * @param categories Список категорий платформ для поиска
      * @param server Сервер Minecraft для доступа к мирам

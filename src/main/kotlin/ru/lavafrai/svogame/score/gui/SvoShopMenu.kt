@@ -1,22 +1,26 @@
 package ru.lavafrai.svogame.score.gui
 
 import net.minecraft.network.FriendlyByteBuf
+import net.minecraft.server.level.ServerLevel
+import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.inventory.AbstractContainerMenu
 import net.minecraft.world.inventory.ClickType
 import net.minecraft.world.inventory.ContainerLevelAccess
+import net.minecraft.world.inventory.DataSlot
 import net.minecraft.world.inventory.Slot
 import net.minecraft.world.item.ItemStack
 import net.minecraftforge.items.IItemHandler
 import net.minecraftforge.items.ItemStackHandler
 import net.minecraftforge.items.SlotItemHandler
+import net.minecraftforge.network.PacketDistributor
 import ru.lavafrai.svogame.score.Registration
 import ru.lavafrai.svogame.score.blocks.SvoShopBlockEntity
 import ru.lavafrai.svogame.score.economy.PlayerBalanceManager
 import ru.lavafrai.svogame.score.economy.ShopTransactionService
-import net.minecraft.server.level.ServerLevel
-import net.minecraft.world.inventory.DataSlot
+import ru.lavafrai.svogame.score.network.ScoreNetwork
+import ru.lavafrai.svogame.score.network.packets.ShopTransactionResultPacket
 
 class SvoShopMenu(
     pContainerId: Int,
@@ -92,9 +96,21 @@ class SvoShopMenu(
     }
 
     private fun setStatus(code: ShopTransactionResult) {
+        // Старый механизм через DataSlot (оставляем для fallback)
         val current = statusData.get()
         val counter = (current shr 8) + 1
         statusData.set((counter shl 8) or (code.id and 0xFF))
+        
+        // Новый механизм через Custom Packet
+        if (player is ServerPlayer) {
+            val serialized = ShopTransactionResultSerializer.serialize(code)
+            val packet = ShopTransactionResultPacket(serialized)
+            ScoreNetwork.CHANNEL.send(
+                PacketDistributor.PLAYER.with { player as ServerPlayer },
+                packet
+            )
+        }
+        
         broadcastChanges()
     }
 

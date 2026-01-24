@@ -9,6 +9,12 @@ import net.minecraft.commands.Commands
 import net.minecraft.network.chat.ClickEvent
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.HoverEvent
+import net.minecraft.world.entity.Entity
+import net.minecraft.world.entity.item.ItemEntity
+import net.minecraft.world.entity.projectile.ProjectileUtil
+import net.minecraft.world.phys.AABB
+import net.minecraft.world.phys.EntityHitResult
+import net.minecraft.world.phys.Vec3
 import net.minecraftforge.registries.ForgeRegistries
 import ru.lavafrai.svogame.score.economy.ShopProductConfig
 
@@ -21,7 +27,15 @@ object SvoCommand {
                 .then(
                     Commands.literal("export")
                         .requires { it.hasPermission(2) }
-                        .executes(::exportItem)
+                        .then(
+                            Commands.literal("item")
+                                .executes(::exportItem)
+                        )
+                        .then(
+                            Commands.literal("entity")
+                                .executes(::exportEntity)
+                        )
+                        .executes(::exportAuto)
                 )
         )
     }
@@ -89,6 +103,134 @@ object SvoCommand {
 
         context.source.sendSuccess({ message }, false)
         return 1
+    }
+
+    private fun exportEntity(context: CommandContext<CommandSourceStack>): Int {
+        val player = context.source.playerOrException
+        
+        // Находим сущность, на которую смотрит игрок
+        val entity = getTargetEntity(player, 10.0)
+        
+        if (entity == null) {
+            context.source.sendFailure(Component.literal("Look at an entity to export"))
+            return 0
+        }
+        
+        // Игнорируем выброшенные предметы и игроков
+        if (entity is ItemEntity) {
+            context.source.sendFailure(Component.literal("Cannot export item entities. Use /svoshop export item instead"))
+            return 0
+        }
+        
+        if (entity is net.minecraft.world.entity.player.Player) {
+            context.source.sendFailure(Component.literal("Cannot export players"))
+            return 0
+        }
+        
+        val entityType = ForgeRegistries.ENTITY_TYPES.getKey(entity.type).toString()
+        
+        // Копируем NBT сущности
+        val nbt = entity.serializeNBT()
+        
+        // Удаляем технические теги
+        nbt.remove("UUID")
+        nbt.remove("Pos")
+        nbt.remove("Motion")
+        nbt.remove("Rotation")
+        nbt.remove("FallDistance")
+        nbt.remove("Fire")
+        nbt.remove("Air")
+        nbt.remove("OnGround")
+        nbt.remove("Dimension")
+        nbt.remove("PortalCooldown")
+        nbt.remove("WorldUUIDLeast")
+        nbt.remove("WorldUUIDMost")
+        
+        val nbtString = if (nbt.isEmpty) null else nbt.toString()
+        
+        // Определяем displayItem на основе типа сущности
+        val displayItem = when {
+            entityType.contains("horse") -> "minecraft:saddle"
+            entityType.contains("cow") -> "minecraft:leather"
+            entityType.contains("pig") -> "minecraft:porkchop"
+            entityType.contains("sheep") -> "minecraft:white_wool"
+            entityType.contains("chicken") -> "minecraft:egg"
+            entityType.contains("wolf") -> "minecraft:bone"
+            entityType.contains("cat") -> "minecraft:string"
+            entityType.contains("villager") -> "minecraft:emerald"
+            entityType.contains("iron_golem") -> "minecraft:iron_block"
+            else -> "minecraft:spawn_egg"
+        }
+        
+        val config = ShopProductConfig(
+            type = "entity",
+            entityType = entityType,
+            displayItem = displayItem,
+            displayCount = 1,
+            spawnCategories = listOf("animals"), // По умолчанию, можно изменить вручную
+            price = 500,
+            nbt = nbtString,
+            lore = listOf("Exported entity")
+        )
+        
+        val json = gson.toJson(config)
+        
+        val message = Component.literal("Entity exported! ")
+            .append(Component.literal("($entityType) ").withStyle(ChatFormatting.GRAY))
+            .append(
+                Component.literal("[Click to Copy]")
+                    .withStyle(ChatFormatting.GREEN)
+                    .withStyle { style ->
+                        style.withClickEvent(ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD, json))
+                            .withHoverEvent(
+                                HoverEvent(
+                                    HoverEvent.Action.SHOW_TEXT,
+                                    Component.literal("Click to copy JSON\n\nNote: Check spawnCategories field!")
+                                )
+                            )
+                    }
+            )
+        
+        context.source.sendSuccess({ message }, false)
+        return 1
+    }
+
+    private fun exportAuto(context: CommandContext<CommandSourceStack>): Int {
+        val player = context.source.playerOrException
+        val itemStack = player.mainHandItem
+        
+        // Если держит предмет - экспортируем предмет
+        if (!itemStack.isEmpty) {
+            return exportItem(context)
+        }
+        
+        // Иначе пытаемся экспортировать сущность
+        val entity = getTargetEntity(player, 10.0)
+        if (entity != null && entity !is ItemEntity && entity !is net.minecraft.world.entity.player.Player) {
+            return exportEntity(context)
+        }
+        
+        context.source.sendFailure(Component.literal("Hold an item or look at an entity to export"))
+        return 0
+    }
+
+    private fun getTargetEntity(player: net.minecraft.world.entity.player.Player, distance: Double): Entity? {
+        val eyePos = player.getEyePosition(1.0f)
+        val lookVec = player.getViewVector(1.0f)
+        val reachVec = eyePos.add(lookVec.x * distance, lookVec.y * distance, lookVec.z * distance)
+        
+        val aabb = player.boundingBox.expandTowards(lookVec.scale(distance)).inflate(1.0)
+        
+        val result = ProjectileUtil.getEntityHitResult(
+            player,
+            eyePos,
+            reachVec,
+            aabb,
+            { !it.isSpectator && it.isPickable },
+            distance * distance
+        )
+        
+        return result?.entity
     }
 }
 

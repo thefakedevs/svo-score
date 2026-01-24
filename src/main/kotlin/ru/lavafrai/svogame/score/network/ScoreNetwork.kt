@@ -1,3 +1,5 @@
+@file:Suppress("INFERRED_INVISIBLE_RETURN_TYPE_WARNING")
+
 package ru.lavafrai.svogame.score.network
 
 import net.minecraft.resources.ResourceLocation
@@ -6,6 +8,7 @@ import net.minecraftforge.network.simple.SimpleChannel
 import ru.lavafrai.svogame.score.SvoScoreMod
 import ru.lavafrai.svogame.score.network.packets.ShopActionPacket
 import ru.lavafrai.svogame.score.network.packets.ShopContentPacket
+import ru.lavafrai.svogame.score.network.packets.ShopTransactionResultPacket
 
 object ScoreNetwork {
     private const val PROTOCOL_VERSION = "1"
@@ -33,6 +36,13 @@ object ScoreNetwork {
             ShopContentPacket::encode,
             ShopContentPacket::decode,
             ShopContentPacket::handle
+        )
+        CHANNEL.registerMessage(
+            nextId(),
+            ShopTransactionResultPacket::class.java,
+            ShopTransactionResultPacket::encode,
+            ShopTransactionResultPacket::decode,
+            ShopTransactionResultPacket::handle
         )
     }
 }

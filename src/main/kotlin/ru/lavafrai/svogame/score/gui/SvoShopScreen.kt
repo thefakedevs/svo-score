@@ -290,6 +290,50 @@ class SvoShopScreen(
         }
     }
 
+    /**
+     * Обрабатывает результат транзакции, полученный через пакет.
+     * Этот метод вызывается из Handler пакета ShopTransactionResultPacket.
+     * 
+     * @param result Результат транзакции для отображения
+     */
+    fun handleTransactionResult(result: ShopTransactionResult) {
+        statusTimer = 100 // 5 секунд
+        
+        statusMessage = when (result) {
+            ShopTransactionResult.SUCCESS -> 
+                Component.translatable("gui.score.shop.transaction.success")
+                    .withStyle(net.minecraft.ChatFormatting.GREEN)
+            ShopTransactionResult.NOT_ENOUGH_MONEY -> 
+                Component.translatable("gui.score.shop.transaction.not_enough_money")
+                    .withStyle(net.minecraft.ChatFormatting.RED)
+            ShopTransactionResult.NO_SPACE -> 
+                Component.translatable("gui.score.shop.transaction.no_space")
+                    .withStyle(net.minecraft.ChatFormatting.RED)
+            ShopTransactionResult.PERMISSION_DENIED -> 
+                Component.translatable("gui.score.shop.transaction.permission_denied")
+                    .withStyle(net.minecraft.ChatFormatting.RED)
+            ShopTransactionResult.WORLD_NOT_LOADED -> 
+                Component.translatable("gui.score.shop.transaction.world_not_loaded")
+                    .withStyle(net.minecraft.ChatFormatting.RED)
+            ShopTransactionResult.ENTITY_SPAWN_FAILED -> 
+                Component.translatable("gui.score.shop.transaction.entity_spawn_failed")
+                    .withStyle(net.minecraft.ChatFormatting.RED)
+            is ShopTransactionResult.EntitySpawned -> 
+                Component.literal("Ваш ${result.entityName} появился на платформе ${result.platformName}")
+                    .withStyle(net.minecraft.ChatFormatting.GREEN)
+            is ShopTransactionResult.SPAWN_PLATFORM_OCCUPIED -> {
+                val categories = result.categories.joinToString(", ")
+                Component.literal("Не удалось найти свободную платформу типа $categories. Освободите хотя бы одну, чтобы совершить покупку")
+                    .withStyle(net.minecraft.ChatFormatting.RED)
+            }
+            is ShopTransactionResult.NO_SPAWN_PLATFORMS -> {
+                val categories = result.categories.joinToString(", ")
+                Component.literal("Не настроены платформы спавна для категорий: $categories")
+                    .withStyle(net.minecraft.ChatFormatting.RED)
+            }
+        }
+    }
+
     override fun renderBg(pGuiGraphics: GuiGraphics, pPartialTick: Float, pMouseX: Int, pMouseY: Int) {
         RenderSystem.enableBlend()
 

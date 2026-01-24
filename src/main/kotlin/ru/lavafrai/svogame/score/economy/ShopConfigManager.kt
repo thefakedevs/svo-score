@@ -109,6 +109,53 @@ object ShopConfigManager {
         }
     }
 
+    /**
+     * Перезагружает конфигурацию магазина.
+     * В отличие от load(), не выбрасывает исключение при ошибке,
+     * а возвращает сообщение об ошибке и сохраняет старый конфиг.
+     * @return null если успешно, иначе сообщение об ошибке
+     */
+    fun reload(): String? {
+        if (!configFile.exists()) {
+            return "Config file not found: ${configFile.absolutePath}"
+        }
+
+        // Сохраняем старый конфиг на случай ошибки
+        val oldTabs = cachedTabs
+        val oldPlatforms = SpawnPlatformManager.getPlatforms()
+
+        try {
+            LOGGER.info("Reloading shop configuration from: ${configFile.absolutePath}")
+            val config = gson.fromJson(configFile.readText(), ShopConfig::class.java)
+            
+            LOGGER.info("Loaded ${config.spawnPlatforms.size} spawn platforms")
+            // Загрузка платформ спавна
+            val platforms = config.spawnPlatforms.map { platformConfig ->
+                SpawnPlatform.create(
+                    name = platformConfig.name,
+                    category = platformConfig.category,
+                    x = platformConfig.x,
+                    y = platformConfig.y,
+                    z = platformConfig.z,
+                    worldLocation = ResourceLocation(platformConfig.world),
+                    checkRadius = platformConfig.checkRadius
+                )
+            }
+            SpawnPlatformManager.setPlatforms(platforms)
+            
+            LOGGER.info("Parsing ${config.tabs.size} shop tabs")
+            cachedTabs = parseConfig(config)
+            LOGGER.info("Successfully reloaded ${cachedTabs.size} shop tabs with ${cachedTabs.sumOf { it.products.size }} products")
+            return null
+        } catch (e: Exception) {
+            LOGGER.error("Failed to reload shop configuration, keeping old config", e)
+            // Восстанавливаем старый конфиг
+            cachedTabs = oldTabs
+            SpawnPlatformManager.setPlatforms(oldPlatforms)
+            return "Error: ${e.message ?: e.javaClass.simpleName}"
+        }
+    }
+
     private fun createDefaultConfig() {
         val default = ShopConfig(
             tabs = listOf(
