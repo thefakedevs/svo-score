@@ -12,7 +12,8 @@ data class SpawnPlatform(
     val y: Double,
     val z: Double,
     val world: ResourceKey<Level>,
-    val checkRadius: Double = 3.0
+    val checkRadius: Double = 3.0,
+    val yaw: Float = 0.0f
 ) {
     companion object {
         /**
@@ -25,7 +26,8 @@ data class SpawnPlatform(
             y: Double,
             z: Double,
             worldLocation: ResourceLocation,
-            checkRadius: Double = 3.0
+            checkRadius: Double = 3.0,
+            yaw: Float = 0.0f
         ): SpawnPlatform {
             return SpawnPlatform(
                 name = name,
@@ -34,7 +36,8 @@ data class SpawnPlatform(
                 y = y,
                 z = z,
                 world = ResourceKey.create(Registries.DIMENSION, worldLocation),
-                checkRadius = checkRadius
+                checkRadius = checkRadius,
+                yaw = yaw
             )
         }
     }

@@ -30,7 +30,8 @@ data class ShopProductConfig(
     val price: Int,
     val filters: List<String> = listOf(),
     val nbt: String? = null,
-    val lore: List<String> = listOf()
+    val lore: List<String> = listOf(),
+    val displayName: String? = null  // Отображаемое имя товара
 )
 
 data class SpawnPlatformConfig(
@@ -40,5 +41,6 @@ data class SpawnPlatformConfig(
     val y: Double,
     val z: Double,
     val world: String,
-    val checkRadius: Double = 3.0
+    val checkRadius: Double = 3.0,
+    val yaw: Float = 0.0f
 )

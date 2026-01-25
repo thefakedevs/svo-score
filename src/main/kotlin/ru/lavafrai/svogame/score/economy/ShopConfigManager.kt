@@ -94,7 +94,8 @@ object ShopConfigManager {
                     y = platformConfig.y,
                     z = platformConfig.z,
                     worldLocation = ResourceLocation(platformConfig.world),
-                    checkRadius = platformConfig.checkRadius
+                    checkRadius = platformConfig.checkRadius,
+                    yaw = platformConfig.yaw
                 )
             }
             SpawnPlatformManager.setPlatforms(platforms)
@@ -138,7 +139,8 @@ object ShopConfigManager {
                     y = platformConfig.y,
                     z = platformConfig.z,
                     worldLocation = ResourceLocation(platformConfig.world),
-                    checkRadius = platformConfig.checkRadius
+                    checkRadius = platformConfig.checkRadius,
+                    yaw = platformConfig.yaw
                 )
             }
             SpawnPlatformManager.setPlatforms(platforms)
@@ -209,7 +211,8 @@ object ShopConfigManager {
                     y = 64.0,
                     z = 0.5,
                     world = "minecraft:overworld",
-                    checkRadius = 5.0
+                    checkRadius = 5.0,
+                    yaw = 0.0f
                 ),
                 SpawnPlatformConfig(
                     name = "Платформа животных 2",
@@ -218,7 +221,8 @@ object ShopConfigManager {
                     y = 64.0,
                     z = 0.5,
                     world = "minecraft:overworld",
-                    checkRadius = 5.0
+                    checkRadius = 5.0,
+                    yaw = 90.0f
                 )
             )
         )
@@ -272,6 +276,11 @@ object ShopConfigManager {
             }
         }
         
+        // Применяем displayName если указан
+        if (config.displayName != null) {
+            stack.setHoverName(Component.literal(config.displayName))
+        }
+        
         return ShopProduct.ItemProduct(
             itemStack = stack,
             price = config.price,
@@ -295,6 +304,11 @@ object ShopConfigManager {
             ?: ForgeRegistries.ITEMS.getValue(ResourceLocation("minecraft:barrier"))
             ?: net.minecraft.world.item.Items.BARRIER
         val displayStack = ItemStack(displayItem, config.displayCount)
+        
+        // Применяем displayName если указан
+        if (config.displayName != null) {
+            displayStack.setHoverName(Component.literal(config.displayName))
+        }
         
         val nbtTag = if (config.nbt != null) {
             try {

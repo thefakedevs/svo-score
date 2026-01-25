@@ -62,9 +62,23 @@ class ShopContentPacket(val tabs: List<ShopTab>) {
                             }
                             val entityNbt = itemStack.tag?.getCompound("svo_shop_entity_nbt")
                             
+                            // Создаем копию displayItem без строки с ценой в lore
+                            val cleanDisplayItem = itemStack.copy()
+                            val tag = cleanDisplayItem.tag
+                            if (tag != null && tag.contains("display", 10)) {
+                                val display = tag.getCompound("display")
+                                if (display.contains("Lore", 9)) {
+                                    val lore = display.getList("Lore", 8)
+                                    // Удаляем последнюю строку (цену), если она есть
+                                    if (lore.isNotEmpty()) {
+                                        lore.removeAt(lore.size - 1)
+                                    }
+                                }
+                            }
+                            
                             ru.lavafrai.svogame.score.economy.ShopProduct.EntityProduct(
                                 entityType = net.minecraft.resources.ResourceLocation(entityType),
-                                displayItem = itemStack,
+                                displayItem = cleanDisplayItem,
                                 spawnCategories = spawnCategories,
                                 nbt = entityNbt,
                                 price = price,
@@ -73,8 +87,22 @@ class ShopContentPacket(val tabs: List<ShopTab>) {
                             )
                         }
                         else -> {
+                            // Создаем копию itemStack без строки с ценой в lore
+                            val cleanStack = itemStack.copy()
+                            val tag = cleanStack.tag
+                            if (tag != null && tag.contains("display", 10)) {
+                                val display = tag.getCompound("display")
+                                if (display.contains("Lore", 9)) {
+                                    val lore = display.getList("Lore", 8)
+                                    // Удаляем последнюю строку (цену), если она есть
+                                    if (lore.isNotEmpty()) {
+                                        lore.removeAt(lore.size - 1)
+                                    }
+                                }
+                            }
+                            
                             ru.lavafrai.svogame.score.economy.ShopProduct.ItemProduct(
-                                itemStack = itemStack,
+                                itemStack = cleanStack,
                                 price = price,
                                 filters = filters,
                                 lore = listOf()

@@ -2,10 +2,13 @@ package ru.lavafrai.svogame.score.commands
 
 import com.google.gson.GsonBuilder
 import com.mojang.brigadier.CommandDispatcher
+import com.mojang.brigadier.arguments.StringArgumentType
 import com.mojang.brigadier.context.CommandContext
+import com.mojang.brigadier.suggestion.SuggestionProvider
 import net.minecraft.ChatFormatting
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.Commands
+import net.minecraft.commands.SharedSuggestionProvider
 import net.minecraft.network.chat.ClickEvent
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.HoverEvent
@@ -16,10 +19,27 @@ import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.EntityHitResult
 import net.minecraft.world.phys.Vec3
 import net.minecraftforge.registries.ForgeRegistries
+import ru.lavafrai.svogame.score.economy.ShopConfigManager
 import ru.lavafrai.svogame.score.economy.ShopProductConfig
 
 object SvoCommand {
     private val gson = GsonBuilder().setPrettyPrinting().create()
+    
+    // Предложения для категорий платформ
+    private val CATEGORY_SUGGESTIONS = SuggestionProvider<CommandSourceStack> { _, builder ->
+        val categories = mutableSetOf("animals", "vehicles", "npcs", "monsters", "misc")
+        
+        // Добавляем категории из текущего конфига
+        ShopConfigManager.getTabs().forEach { tab ->
+            tab.products.forEach { product ->
+                if (product is ru.lavafrai.svogame.score.economy.ShopProduct.EntityProduct) {
+                    categories.addAll(product.spawnCategories)
+                }
+            }
+        }
+        
+        SharedSuggestionProvider.suggest(categories, builder)
+    }
 
     fun register(dispatcher: CommandDispatcher<CommandSourceStack>) {
         dispatcher.register(
@@ -35,7 +55,24 @@ object SvoCommand {
                             Commands.literal("entity")
                                 .executes(::exportEntity)
                         )
+                        .then(
+                            Commands.literal("platform")
+                                .then(
+                                    Commands.argument("name", StringArgumentType.string())
+                                        .then(
+                                            Commands.argument("category", StringArgumentType.word())
+                                                .suggests(CATEGORY_SUGGESTIONS)
+                                                .executes(::exportPlatformWithArgs)
+                                        )
+                                )
+                                .executes(::exportPlatform)
+                        )
                         .executes(::exportAuto)
+                )
+                .then(
+                    Commands.literal("rotation")
+                        .requires { it.hasPermission(2) }
+                        .executes(::showRotation)
                 )
         )
     }
@@ -231,6 +268,120 @@ object SvoCommand {
         )
         
         return result?.entity
+    }
+
+    private fun exportPlatform(context: CommandContext<CommandSourceStack>): Int {
+        val player = context.source.playerOrException
+        
+        val pos = player.position()
+        val yaw = player.yRot
+        val world = player.level().dimension().location().toString()
+        
+        // Создаем конфиг платформы
+        val platformConfig = mapOf(
+            "name" to "Платформа 1",
+            "category" to "animals",
+            "x" to pos.x,
+            "y" to pos.y,
+            "z" to pos.z,
+            "world" to world,
+            "checkRadius" to 5.0,
+            "yaw" to yaw
+        )
+        
+        val json = gson.toJson(platformConfig)
+        
+        val message = Component.literal("Platform exported! ")
+            .append(Component.literal("(${String.format("%.1f, %.1f, %.1f", pos.x, pos.y, pos.z)}) ").withStyle(ChatFormatting.GRAY))
+            .append(
+                Component.literal("[Click to Copy]")
+                    .withStyle(ChatFormatting.GREEN)
+                    .withStyle { style ->
+                        style.withClickEvent(ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD, json))
+                            .withHoverEvent(
+                                HoverEvent(
+                                    HoverEvent.Action.SHOW_TEXT,
+                                    Component.literal("Click to copy JSON\n\nNote: Edit name and category!")
+                                )
+                            )
+                    }
+            )
+        
+        context.source.sendSuccess({ message }, false)
+        return 1
+    }
+
+    private fun exportPlatformWithArgs(context: CommandContext<CommandSourceStack>): Int {
+        val player = context.source.playerOrException
+        
+        val name = StringArgumentType.getString(context, "name")
+        val category = StringArgumentType.getString(context, "category")
+        
+        val pos = player.position()
+        val yaw = player.yRot
+        val world = player.level().dimension().location().toString()
+        
+        // Создаем конфиг платформы
+        val platformConfig = mapOf(
+            "name" to name,
+            "category" to category,
+            "x" to pos.x,
+            "y" to pos.y,
+            "z" to pos.z,
+            "world" to world,
+            "checkRadius" to 5.0,
+            "yaw" to yaw
+        )
+        
+        val json = gson.toJson(platformConfig)
+        
+        val message = Component.literal("Platform exported! ")
+            .append(Component.literal("\"$name\" ").withStyle(ChatFormatting.AQUA))
+            .append(Component.literal("[$category] ").withStyle(ChatFormatting.YELLOW))
+            .append(Component.literal("(${String.format("%.1f, %.1f, %.1f", pos.x, pos.y, pos.z)}) ").withStyle(ChatFormatting.GRAY))
+            .append(
+                Component.literal("[Click to Copy]")
+                    .withStyle(ChatFormatting.GREEN)
+                    .withStyle { style ->
+                        style.withClickEvent(ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD, json))
+                            .withHoverEvent(
+                                HoverEvent(
+                                    HoverEvent.Action.SHOW_TEXT,
+                                    Component.literal("Click to copy JSON")
+                                )
+                            )
+                    }
+            )
+        
+        context.source.sendSuccess({ message }, false)
+        return 1
+    }
+
+    private fun showRotation(context: CommandContext<CommandSourceStack>): Int {
+        val player = context.source.playerOrException
+        
+        val yaw = player.yRot
+        
+        val message = Component.literal("Your yaw (rotation): ")
+            .withStyle(ChatFormatting.YELLOW)
+            .append(Component.literal("$yaw").withStyle(ChatFormatting.WHITE))
+            .append(Component.literal("  "))
+            .append(
+                Component.literal("[Copy]")
+                    .withStyle(ChatFormatting.GREEN)
+                    .withStyle { style ->
+                        style.withClickEvent(ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD, yaw.toString()))
+                            .withHoverEvent(
+                                HoverEvent(
+                                    HoverEvent.Action.SHOW_TEXT,
+                                    Component.literal("Click to copy yaw value")
+                                )
+                            )
+                    }
+            )
+        
+        context.source.sendSuccess({ message }, false)
+        return 1
     }
 }
 
