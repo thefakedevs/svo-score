@@ -45,12 +45,11 @@ object ReloadShopCommand {
         
         // Успешно перезагрузили - отправляем обновленный конфиг всем игрокам
         val server = source.server
-        val newTabs = ShopConfigManager.getTabs()
         
         server.playerList.players.forEach { player ->
             ScoreNetwork.CHANNEL.send(
                 PacketDistributor.PLAYER.with { player },
-                ShopContentPacket(newTabs)
+                ShopContentPacket(ShopConfigManager.getFilteredTabs(player))
             )
         }
         

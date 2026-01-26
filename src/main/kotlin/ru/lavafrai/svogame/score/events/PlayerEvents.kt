@@ -18,7 +18,7 @@ object PlayerEvents {
         if (player is ServerPlayer) {
             ScoreNetwork.CHANNEL.send(
                 PacketDistributor.PLAYER.with { player },
-                ShopContentPacket(ShopConfigManager.getTabs())
+                ShopContentPacket(ShopConfigManager.getFilteredTabs(player))
             )
         }
     }
