@@ -21,6 +21,7 @@ import ru.lavafrai.svogame.score.economy.PlayerBalanceManager
 import ru.lavafrai.svogame.score.economy.ShopTransactionService
 import ru.lavafrai.svogame.score.network.ScoreNetwork
 import ru.lavafrai.svogame.score.network.packets.ShopTransactionResultPacket
+import ru.lavafrai.svogame.score.network.packets.PlayerBalancePacket
 
 class SvoShopMenu(
     pContainerId: Int,
@@ -106,7 +107,7 @@ class SvoShopMenu(
             val serialized = ShopTransactionResultSerializer.serialize(code)
             val packet = ShopTransactionResultPacket(serialized)
             ScoreNetwork.CHANNEL.send(
-                PacketDistributor.PLAYER.with { player as ServerPlayer },
+                PacketDistributor.PLAYER.with { player },
                 packet
             )
         }
@@ -160,9 +161,19 @@ class SvoShopMenu(
     }
 
     override fun broadcastChanges() {
-        if (!player.level().isClientSide) {
+        if (!player.level().isClientSide && player is ServerPlayer) {
             val moneyManager = PlayerBalanceManager.get(player.level() as ServerLevel)
-            balanceData.set(moneyManager.getBalance(player.uuid))
+            val fullBalance = moneyManager.getBalance(player.uuid)
+
+            // DataSlot для обратной совместимости (ограничен 16 битами)
+            balanceData.set(fullBalance.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()))
+
+            // Отправка полного баланса через пакет
+            val packet = PlayerBalancePacket(fullBalance)
+            ScoreNetwork.CHANNEL.send(
+                PacketDistributor.PLAYER.with { player },
+                packet
+            )
         }
         super.broadcastChanges()
     }

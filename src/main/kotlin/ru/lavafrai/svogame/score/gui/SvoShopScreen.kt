@@ -40,6 +40,7 @@ class SvoShopScreen(
     private var lastStatus = 0
     private var statusMessage: Component? = null
     private var statusTimer = 0
+    private var clientBalance = 0 // Полный баланс (Int32), передается через пакет
 
     override fun init() {
         super.init()
@@ -121,7 +122,7 @@ class SvoShopScreen(
         // Draw Pagination
         renderPagination(pGuiGraphics, pMouseX, pMouseY)
 
-        val balanceText = Component.translatable("gui.score.shop.balance", menu.getBalance())
+        val balanceText = Component.translatable("gui.score.shop.balance", clientBalance)
         val xPos = imageWidth - font.width(balanceText) - 6
         pGuiGraphics.drawString(font, balanceText, xPos, titleLabelY, COLOR_DEFAULT, false)
     }
@@ -332,6 +333,16 @@ class SvoShopScreen(
                     .withStyle(net.minecraft.ChatFormatting.RED)
             }
         }
+    }
+
+    /**
+     * Обновляет баланс игрока на клиенте.
+     * Этот метод вызывается из Handler пакета PlayerBalancePacket.
+     *
+     * @param balance Новое значение баланса (полное Int32 значение)
+     */
+    fun updateBalance(balance: Int) {
+        clientBalance = balance
     }
 
     override fun renderBg(pGuiGraphics: GuiGraphics, pPartialTick: Float, pMouseX: Int, pMouseY: Int) {
