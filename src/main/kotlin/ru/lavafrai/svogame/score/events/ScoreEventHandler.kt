@@ -1,15 +1,20 @@
 package ru.lavafrai.svogame.score.events
 
+import com.atsuishio.superbwarfare.data.vehicle.subdata.VehicleType
+import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import net.minecraft.server.level.ServerPlayer
+import net.minecraftforge.event.RegisterCommandsEvent
 import net.minecraftforge.eventbus.api.SubscribeEvent
 import net.minecraftforge.fml.common.Mod
-import ru.lavafrai.svogame.score.SvoScoreMod
-import ru.lavafrai.svogame.score.economy.PlayerBalanceManager
-import net.minecraftforge.event.RegisterCommandsEvent
+import ru.lavafrai.svogame.gameMod.api.SvoGameApi
 import ru.lavafrai.svogame.metrics.api.SvoFragEvent
+import ru.lavafrai.svogame.metrics.api.SvoVehicleDestroyedEvent
+import ru.lavafrai.svogame.score.SvoScoreMod
 import ru.lavafrai.svogame.score.commands.BalanceCommand
 import ru.lavafrai.svogame.score.commands.ReloadShopCommand
 import ru.lavafrai.svogame.score.commands.SvoCommand
+import ru.lavafrai.svogame.score.economy.PlayerBalanceManager
+import ru.lavafrai.svogame.score.gui.RewardAnnouncer
 
 @Mod.EventBusSubscriber(modid = SvoScoreMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 object ScoreEventHandler {
@@ -22,10 +27,65 @@ object ScoreEventHandler {
 
     @SubscribeEvent
     fun onFrag(event: SvoFragEvent) {
-        val player = event.killer
-        if (player is ServerPlayer) {
-             val moneyManager = PlayerBalanceManager.get(player.level() as net.minecraft.server.level.ServerLevel)
-             moneyManager.addBalance(player.uuid, 30000)
+        val player = event.killer ?: return
+        val teamkill = event.isTeamKill
+        val isSelfKill = event.victim == player
+        val moneyManager = PlayerBalanceManager.get(player.level() as net.minecraft.server.level.ServerLevel)
+
+        if (isSelfKill) {
+            val suicidePenalty = 10000
+            moneyManager.addBalance(player.uuid, -suicidePenalty)
+            RewardAnnouncer.announceSuicide(player, suicidePenalty)
+            return
         }
+
+        if (teamkill) {
+            val penalty = 20000
+            moneyManager.addBalance(player.uuid, -penalty)
+            RewardAnnouncer.announceTeamkillPenalty(player, penalty)
+            return
+        }
+        val reward = 30000
+        moneyManager.addBalance(player.uuid, reward)
+        RewardAnnouncer.announceFragReward(player, reward)
+
+    }
+
+    @SubscribeEvent
+    fun onVehicleFrag(event: SvoVehicleDestroyedEvent) {
+        val player = event.attacker as? ServerPlayer ?: return
+        val vehicle = event.vehicle as? VehicleEntity ?: return
+        val vehicleType = vehicle.vehicleType
+        val vehicleOwner = event.vehicleOwnerPlayer ?: return
+        val moneyManager = PlayerBalanceManager.get(player.level() as net.minecraft.server.level.ServerLevel)
+
+        val ownerTeam = SvoGameApi.getPlayerTeam(vehicleOwner) ?: return
+        val attackerTeam = SvoGameApi.getPlayerTeam(player) ?: return
+        val isTeamKill = ownerTeam == attackerTeam
+
+        val reward = when (vehicleType) {
+            VehicleType.CAR -> 100000
+            VehicleType.APC -> 400000
+            VehicleType.TANK -> 1000000
+            VehicleType.ARTILLERY -> 100000
+            VehicleType.HELICOPTER -> 900000
+            else -> return
+        }
+
+        // Suicide: attacker destroyed own vehicle
+        if (vehicleOwner == player) {
+            val suicidePenalty = 10000
+            moneyManager.addBalance(player.uuid, -suicidePenalty)
+            RewardAnnouncer.announceSuicide(player, suicidePenalty)
+            return
+        }
+
+        if (isTeamKill) {
+            moneyManager.addBalance(player.uuid, -reward)
+            RewardAnnouncer.announceVehicleTeamkillPenalty(player, reward)
+            return
+        }
+        moneyManager.addBalance(player.uuid, reward)
+        RewardAnnouncer.announceVehicleFragReward(player, reward)
     }
 }

@@ -6,6 +6,11 @@
   "gui.score.shop.transaction.success": "Покупка успешна!",
   "gui.score.shop.transaction.not_enough_money": "Недостаточно средств!",
   "gui.score.shop.transaction.no_space": "Нет места в инвентаре!",
-  "gui.score.shop.transaction.permission_denied": "Доступ запрещен!"
-}
+  "gui.score.shop.transaction.permission_denied": "Доступ запрещен!",
 
+  "message.score.frag_reward": "§aВы получили §6%s §aза ваш фраг!",
+  "message.score.teamkill_penalty": "§cВам начислен штраф §6%s §cза тимкилл! Тимкиллы - это не хорошо, если продолжите, будете забанены!",
+  "message.score.vehicle_frag_reward": "§aВы получили §6%s §aза уничтожение вражеского транспорта!",
+  "message.score.vehicle_teamkill_penalty": "§cВам начислен штраф §6%s §cза уничтожение союзного транспорта! Тимкиллы - это не хорошо, если продолжите, будете забанены!",
+  "message.score.suicide": "§cСамоубийства — не особо хорошо, так что вы оштрафованы на §6%s§c."
+}
