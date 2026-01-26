@@ -1,6 +1,8 @@
 {
   "variants": {
-    "": { "model": "score:block/svo_shop" }
+    "facing=north": { "model": "score:block/svo_shop", "y": 0 },
+    "facing=east":  { "model": "score:block/svo_shop", "y": 90 },
+    "facing=south": { "model": "score:block/svo_shop", "y": 180 },
+    "facing=west":  { "model": "score:block/svo_shop", "y": 270 }
   }
 }
-
