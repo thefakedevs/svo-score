@@ -139,6 +139,14 @@ class SvoShopMenu(
         broadcastChanges()
     }
 
+    /**
+     * Обновляет содержимое магазина.
+     * Должно вызываться при изменении данных (например, после получения пакета с обновленными вкладками).
+     */
+    fun refreshShopContent() {
+        loadPage()
+    }
+
     private fun loadPage() {
         if (shopInventory is ItemStackHandler) {
             val tabs = blockEntity.getVisibleTabs(player)
