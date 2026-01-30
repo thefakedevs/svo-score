@@ -30,14 +30,29 @@ class SvoShopMenu(
     private val shopInventory: IItemHandler = ItemStackHandler(27)
 ): AbstractContainerMenu(Registration.SVO_SHOP_MENU, pContainerId) {
     private val levelAccess = ContainerLevelAccess.create(blockEntity.level!!, blockEntity.blockPos)
-    val player = inv.player
+    val player: Player = inv.player
     private val balanceData = DataSlot.standalone()
     private val statusData = DataSlot.standalone()
     private val tabData = DataSlot.standalone()
     private val pageData = DataSlot.standalone()
 
+    companion object {
+        private const val HOTBAR_SLOT_COUNT = 9
+        private const val PLAYER_INVENTORY_ROW_COUNT = 3
+        private const val PLAYER_INVENTORY_COLUMN_COUNT = 9
+        private const val PLAYER_INVENTORY_SLOT_COUNT = PLAYER_INVENTORY_COLUMN_COUNT * PLAYER_INVENTORY_ROW_COUNT
+        private const val VANILLA_SLOT_COUNT = HOTBAR_SLOT_COUNT + PLAYER_INVENTORY_SLOT_COUNT
+        private const val VANILLA_FIRST_SLOT_INDEX = 0
+        private const val TE_INVENTORY_FIRST_SLOT_INDEX = VANILLA_FIRST_SLOT_INDEX + VANILLA_SLOT_COUNT
+        private const val TE_INVENTORY_SLOT_COUNT = 27
+    }
+
     // Client-side constructor
-    constructor(pContainerId: Int, inv: Inventory, extraData: FriendlyByteBuf) : this(
+    constructor(
+        pContainerId: Int,
+        inv: Inventory,
+        extraData: FriendlyByteBuf
+    ) : this(
         pContainerId,
         inv,
         inv.player.level().getBlockEntity(extraData.readBlockPos()) as SvoShopBlockEntity,
@@ -59,17 +74,13 @@ class SvoShopMenu(
         }
     }
 
-    private val HOTBAR_SLOT_COUNT = 9
-    private val PLAYER_INVENTORY_ROW_COUNT = 3
-    private val PLAYER_INVENTORY_COLUMN_COUNT = 9
-    private val PLAYER_INVENTORY_SLOT_COUNT = PLAYER_INVENTORY_COLUMN_COUNT * PLAYER_INVENTORY_ROW_COUNT
-    private val VANILLA_SLOT_COUNT = HOTBAR_SLOT_COUNT + PLAYER_INVENTORY_SLOT_COUNT
-    private val VANILLA_FIRST_SLOT_INDEX = 0
-    private val TE_INVENTORY_FIRST_SLOT_INDEX = VANILLA_FIRST_SLOT_INDEX + VANILLA_SLOT_COUNT
-    private val TE_INVENTORY_SLOT_COUNT = 27
-
-    override fun clicked(pSlotId: Int, pButton: Int, pClickType: ClickType, pPlayer: Player) {
-        if (pSlotId in TE_INVENTORY_FIRST_SLOT_INDEX until TE_INVENTORY_FIRST_SLOT_INDEX + TE_INVENTORY_SLOT_COUNT) {
+    override fun clicked(
+        pSlotId: Int,
+        pButton: Int,
+        pClickType: ClickType,
+        pPlayer: Player
+    ) {
+        if (pSlotId in TE_INVENTORY_FIRST_SLOT_INDEX until (TE_INVENTORY_FIRST_SLOT_INDEX + TE_INVENTORY_SLOT_COUNT)) {
             if (!pPlayer.level().isClientSide) {
                 if (getSlot(pSlotId).hasItem()) {
                     // Найти соответствующий ShopProduct по индексу слота
@@ -97,12 +108,6 @@ class SvoShopMenu(
     }
 
     private fun setStatus(code: ShopTransactionResult) {
-        // Старый механизм через DataSlot (оставляем для fallback)
-        val current = statusData.get()
-        val counter = (current shr 8) + 1
-        statusData.set((counter shl 8) or (code.id and 0xFF))
-        
-        // Новый механизм через Custom Packet
         if (player is ServerPlayer) {
             val serialized = ShopTransactionResultSerializer.serialize(code)
             val packet = ShopTransactionResultPacket(serialized)
@@ -111,7 +116,7 @@ class SvoShopMenu(
                 packet
             )
         }
-        
+
         broadcastChanges()
     }
 
