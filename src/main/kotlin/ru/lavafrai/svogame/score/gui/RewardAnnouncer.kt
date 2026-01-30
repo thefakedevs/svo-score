@@ -33,4 +33,10 @@ object RewardAnnouncer {
             Component.translatable("message.score.suicide", penalty)
         )
     }
+
+    fun announceStartBonus(player: ServerPlayer, bonus: Int) {
+        player.sendSystemMessage(
+            Component.translatable("message.score.start_bonus", bonus)
+        )
+    }
 }
