@@ -118,6 +118,12 @@ class ShopContentPacket(val tabs: List<ShopTab>) {
         fun handle(msg: ShopContentPacket, ctx: Supplier<NetworkEvent.Context>) {
             ctx.get().enqueueWork {
                 ShopConfigManager.setTabs(msg.tabs)
+
+                // Обновляем открытый GUI магазина, если он есть
+                val mc = net.minecraft.client.Minecraft.getInstance()
+                if (mc.screen is ru.lavafrai.svogame.score.gui.SvoShopScreen) {
+                    (mc.screen as ru.lavafrai.svogame.score.gui.SvoShopScreen).refreshShopContent()
+                }
             }
             ctx.get().packetHandled = true
         }

@@ -345,6 +345,26 @@ class SvoShopScreen(
         clientBalance = balance
     }
 
+    /**
+     * Обновляет содержимое магазина.
+     * Вызывается при получении обновленных вкладок с сервера (например, после смены команды).
+     */
+    fun refreshShopContent() {
+        menu.refreshShopContent()
+        // Сбрасываем на первую страницу первой вкладки для безопасности
+        val tabs = menu.blockEntity.getVisibleTabs(menu.player)
+        if (tabs.isNotEmpty()) {
+            val currentTab = menu.getTab()
+            if (currentTab >= tabs.size) {
+                // Текущая вкладка больше не существует, переключаемся на первую
+                menu.handleClientAction(0, 0)
+            } else {
+                // Текущая вкладка существует, просто перезагружаем её
+                menu.refreshShopContent()
+            }
+        }
+    }
+
     override fun renderBg(pGuiGraphics: GuiGraphics, pPartialTick: Float, pMouseX: Int, pMouseY: Int) {
         RenderSystem.enableBlend()
 

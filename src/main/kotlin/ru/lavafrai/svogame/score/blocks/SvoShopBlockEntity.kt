@@ -1,9 +1,6 @@
 package ru.lavafrai.svogame.score.blocks
 
-import net.minecraft.ChatFormatting
 import net.minecraft.core.BlockPos
-import net.minecraft.nbt.ListTag
-import net.minecraft.nbt.StringTag
 import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
@@ -13,20 +10,17 @@ import net.minecraft.world.entity.player.Player
 import net.minecraft.world.inventory.AbstractContainerMenu
 import net.minecraft.world.level.block.entity.BlockEntity
 import net.minecraft.world.level.block.state.BlockState
-import net.minecraftforge.items.IItemHandler
-import net.minecraftforge.items.ItemStackHandler
+import net.minecraftforge.network.PacketDistributor
 import ru.lavafrai.svogame.score.Registration
-import ru.lavafrai.svogame.score.economy.PlayerBalanceManager
 import ru.lavafrai.svogame.score.economy.ShopConfigManager
 import ru.lavafrai.svogame.score.economy.ShopProduct
 import ru.lavafrai.svogame.score.economy.ShopTab
 import ru.lavafrai.svogame.score.economy.ShopTransactionService
 import ru.lavafrai.svogame.score.gui.ShopTransactionResult
 import ru.lavafrai.svogame.score.gui.SvoShopMenu
-import net.minecraft.world.item.Items
-import net.minecraft.world.item.Item
+import ru.lavafrai.svogame.score.network.ScoreNetwork
+import ru.lavafrai.svogame.score.network.packets.ShopContentPacket
 import net.minecraft.world.item.ItemStack
-import net.minecraft.nbt.CompoundTag
 
 class SvoShopBlockEntity(
     pPos: BlockPos,
@@ -66,5 +60,16 @@ class SvoShopBlockEntity(
             return ShopTransactionService.processTransaction(player, product, player.level() as ServerLevel)
         }
         return ShopTransactionResult.PERMISSION_DENIED
+    }
+
+    /**
+     * Синхронизирует контент магазина с конкретным игроком.
+     * Используется при открытии GUI для гарантии актуальности данных.
+     */
+    fun syncShopContentToPlayer(player: ServerPlayer) {
+        ScoreNetwork.CHANNEL.send(
+            PacketDistributor.PLAYER.with { player },
+            ShopContentPacket(ShopConfigManager.getFilteredTabs(player))
+        )
     }
 }

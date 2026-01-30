@@ -76,8 +76,11 @@ class SvoShopBlock : Block(BlockBehaviour.Properties.of().mapColor(MapColor.META
     ): InteractionResult {
         if (!pLevel.isClientSide) {
             val blockEntity = pLevel.getBlockEntity(pPos)
-            if (blockEntity is SvoShopBlockEntity) {
-                NetworkHooks.openScreen(pPlayer as ServerPlayer, blockEntity as MenuProvider, pPos)
+            if (blockEntity is SvoShopBlockEntity && pPlayer is ServerPlayer) {
+                // Синхронизируем контент магазина перед открытием GUI
+                // Это гарантирует, что игрок видит актуальные вкладки (например, после смены команды)
+                blockEntity.syncShopContentToPlayer(pPlayer)
+                NetworkHooks.openScreen(pPlayer, blockEntity as MenuProvider, pPos)
             }
         }
         return InteractionResult.SUCCESS
