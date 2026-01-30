@@ -2,11 +2,14 @@ package ru.lavafrai.svogame.score.events
 
 import com.atsuishio.superbwarfare.data.vehicle.subdata.VehicleType
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
+import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 import net.minecraftforge.event.RegisterCommandsEvent
+import net.minecraftforge.event.entity.player.PlayerEvent
 import net.minecraftforge.eventbus.api.SubscribeEvent
 import net.minecraftforge.fml.common.Mod
 import ru.lavafrai.svogame.gameMod.api.SvoGameApi
+import ru.lavafrai.svogame.gameMod.api.events.GameStartedEvent
 import ru.lavafrai.svogame.metrics.api.SvoFragEvent
 import ru.lavafrai.svogame.metrics.api.SvoVehicleDestroyedEvent
 import ru.lavafrai.svogame.score.SvoScoreMod
@@ -15,9 +18,26 @@ import ru.lavafrai.svogame.score.commands.ReloadShopCommand
 import ru.lavafrai.svogame.score.commands.SvoCommand
 import ru.lavafrai.svogame.score.economy.PlayerBalanceManager
 import ru.lavafrai.svogame.score.gui.RewardAnnouncer
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 
 @Mod.EventBusSubscriber(modid = SvoScoreMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 object ScoreEventHandler {
+    private val lastRewardTime: MutableMap<String, Long> = ConcurrentHashMap()
+    private val rewardCooldownMs = TimeUnit.SECONDS.toMillis(5)
+    private val playersReceivedStartBonus: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    private fun shouldGiveRewardForEntity(entityId: String): Boolean {
+        val now = System.currentTimeMillis()
+        val last = lastRewardTime[entityId]
+        return if (last == null || now - last >= rewardCooldownMs) {
+            lastRewardTime[entityId] = now
+            true
+        } else {
+            false
+        }
+    }
+
     @SubscribeEvent
     fun onRegisterCommands(event: RegisterCommandsEvent) {
         BalanceCommand.register(event.dispatcher)
@@ -31,6 +51,11 @@ object ScoreEventHandler {
         val teamkill = event.isTeamKill
         val isSelfKill = event.victim == player
         val moneyManager = PlayerBalanceManager.get(player.level() as net.minecraft.server.level.ServerLevel)
+
+        val victimId = event.victim.uuid.toString()
+        if (victimId.isNotEmpty() && !shouldGiveRewardForEntity(victimId)) {
+            return
+        }
 
         if (isSelfKill) {
             val suicidePenalty = 10000
@@ -72,7 +97,11 @@ object ScoreEventHandler {
             else -> return
         }
 
-        // Suicide: attacker destroyed own vehicle
+        val vehicleEntityId = vehicle.uuid.toString()
+        if (vehicleEntityId.isNotEmpty() && !shouldGiveRewardForEntity(vehicleEntityId)) {
+            return
+        }
+
         if (vehicleOwner == player) {
             val suicidePenalty = 10000
             moneyManager.addBalance(player.uuid, -suicidePenalty)
@@ -87,5 +116,25 @@ object ScoreEventHandler {
         }
         moneyManager.addBalance(player.uuid, reward)
         RewardAnnouncer.announceVehicleFragReward(player, reward)
+    }
+
+    @SubscribeEvent
+    fun onGameStarted(event: GameStartedEvent) {
+        lastRewardTime.clear()
+        playersReceivedStartBonus.clear()
+    }
+
+    @SubscribeEvent
+    fun onPlayerJoin(event: PlayerEvent.PlayerLoggedInEvent) {
+        val player = event.entity as? ServerPlayer ?: return
+        val playerId = player.uuid.toString()
+        if (playersReceivedStartBonus.contains(playerId)) {
+            return
+        }
+        val moneyManager = PlayerBalanceManager.get(player.level() as ServerLevel)
+        val startBonus = 200_000
+        moneyManager.addBalance(player.uuid, startBonus)
+        RewardAnnouncer.announceStartBonus(player, startBonus)
+        playersReceivedStartBonus.add(playerId)
     }
 }
