@@ -37,10 +37,11 @@ class SvoShopScreen(
 
     private val TEXTURE = ResourceLocation("minecraft", "textures/gui/container/generic_54.png")
     private val CREATIVE_TABS_LOCATION = ResourceLocation("textures/gui/container/creative_inventory/tabs.png")
-    private var lastStatus = 0
     private var statusMessage: Component? = null
     private var statusTimer = 0
-    private var clientBalance = 0 // Полный баланс (Int32), передается через пакет
+    private var clientBalance = 0
+    private var clientTab = 0
+    private var clientPage = 0
 
     override fun init() {
         super.init()
@@ -49,7 +50,6 @@ class SvoShopScreen(
 
     override fun render(pGuiGraphics: GuiGraphics, pMouseX: Int, pMouseY: Int, pPartialTick: Float) {
         renderBackground(pGuiGraphics)
-        checkStatus()
         super.render(pGuiGraphics, pMouseX, pMouseY, pPartialTick)
         renderTabsTooltips(pGuiGraphics, pMouseX, pMouseY)
         renderTooltip(pGuiGraphics, pMouseX, pMouseY)
@@ -72,33 +72,20 @@ class SvoShopScreen(
             }
         }
     }
-
-    // Replace renderTabs with integration in renderBg for layering
     private fun renderTabs(guiGraphics: GuiGraphics, selected: Boolean) {
         val tabs = menu.blockEntity.getVisibleTabs(menu.player)
-        val currentTab = menu.getTab()
         val x = (width - imageWidth) / 2
         val y = (height - imageHeight) / 2 + 1
 
         val startX = x + TAB_OFFSET_X
 
         for ((index, tab) in tabs.withIndex()) {
-            val isSelected = index == currentTab
-            if (isSelected != selected) continue // Render only matching phase
+            val isSelected = index == clientTab
+            if (isSelected != selected) continue
 
             val tabX = startX + index * TAB_WIDTH
             val tabY = y - TAB_OFFSET_Y
 
-            // Texture coords for tabs.png
-            // u=0/28, v=0 (Top tabs)
-            // Selected: u=28 (Column 2), v=0. Height 32.
-            // Unselected: u=0 (Column 1), v=0. Height 28? (Actually usually drawn at y offset + delta)
-
-            // Standard vanilla logic approximately:
-            // Unselected: blit(x, y + 4, 0, 0, 28, 28) (shifted down by 4, h=28) -> connects to top?
-            // Selected: blit(x, y-something, 28, 0, 28, 32)
-
-            // To fix Glitching, use RenderSystem.defaultBlendFunc()
             RenderSystem.defaultBlendFunc()
 
             if (isSelected) {
@@ -112,14 +99,9 @@ class SvoShopScreen(
     }
 
     override fun renderLabels(pGuiGraphics: GuiGraphics, pMouseX: Int, pMouseY: Int) {
-        // super.renderLabels(pGuiGraphics, pMouseX, pMouseY) // Do not call super to avoid overlap and custom layout
-
-        // Draw standard titles manually if desired
         pGuiGraphics.drawString(font, title, titleLabelX, titleLabelY, COLOR_DEFAULT, false)
-        // pGuiGraphics.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, 0x404040, false) // Replaced by balance/pagination row
-        pGuiGraphics.drawString(font, playerInventoryTitle, 8, GAP_Y, COLOR_DEFAULT, false) // Left aligned
+        pGuiGraphics.drawString(font, playerInventoryTitle, 8, GAP_Y, COLOR_DEFAULT, false)
 
-        // Draw Pagination
         renderPagination(pGuiGraphics, pMouseX, pMouseY)
 
         val balanceText = Component.translatable("gui.score.shop.balance", clientBalance)
@@ -129,20 +111,17 @@ class SvoShopScreen(
 
     private fun renderPagination(guiGraphics: GuiGraphics, mouseX: Int, mouseY: Int) {
         val tabs = menu.blockEntity.getVisibleTabs(menu.player)
-        val currentTab = menu.getTab()
-        val currentPage = menu.getPage()
 
-        if (currentTab !in tabs.indices) return
-        val totalItems = tabs[currentTab].products.size
+        if (clientTab !in tabs.indices) return
+        val totalItems = tabs[clientTab].products.size
         val totalPages = (totalItems + 26) / 27
 
-        // Right alignment coordinates
-        val y = GAP_Y // Gap row
+        val y = GAP_Y
         val margin = PAGINATION_MARGIN
         val btnW = PAGINATION_BTN_WIDTH
         val spacing = PAGINATION_SPACING
 
-        val text = Component.literal("${currentPage + 1} / $totalPages")
+        val text = Component.literal("${clientPage + 1} / $totalPages")
         val textWidth = font.width(text)
 
         val nextX = imageWidth - margin - btnW
@@ -155,12 +134,12 @@ class SvoShopScreen(
         val localMouseX = mouseX - leftPos
         val localMouseY = mouseY - topPos
 
-        if (currentPage > 0) {
+        if (clientPage > 0) {
             val isHovered = localMouseX >= prevX && localMouseX <= prevX + PAGINATION_BTN_WIDTH && localMouseY >= btnY && localMouseY <= btnY + PAGINATION_BTN_WIDTH
             guiGraphics.drawString(font, "<", prevX, btnY, if (isHovered) COLOR_HOVERED.toInt() else COLOR_DEFAULT, false)
         }
 
-        if (currentPage < totalPages - 1) {
+        if (clientPage < totalPages - 1) {
              val isHovered = localMouseX >= nextX && localMouseX <= nextX + PAGINATION_BTN_WIDTH && localMouseY >= btnY && localMouseY <= btnY + PAGINATION_BTN_WIDTH
              guiGraphics.drawString(font, ">", nextX, btnY, if (isHovered) COLOR_HOVERED.toInt() else COLOR_DEFAULT, false)
         }
@@ -183,11 +162,9 @@ class SvoShopScreen(
             val tabX = startX + index * TAB_WIDTH
             val tabY = y - TAB_OFFSET_Y
 
-            // Hitbox
             if (mouseX >= tabX && mouseX <= tabX + TAB_WIDTH && mouseY >= tabY && mouseY <= tabY + TAB_CLICK_HEIGHT) {
-                if (menu.getTab() != index) {
+                if (clientTab != index) {
                     ScoreNetwork.CHANNEL.sendToServer(ShopActionPacket(index, 0))
-                    // Optimistic update
                     menu.handleClientAction(index, 0)
                 }
                 return true
@@ -198,18 +175,15 @@ class SvoShopScreen(
 
     private fun handlePaginationClick(mouseX: Double, mouseY: Double): Boolean {
         val tabs = menu.blockEntity.getVisibleTabs(menu.player)
-        val currentTab = menu.getTab()
-        val currentPage = menu.getPage()
 
-        if (currentTab !in tabs.indices) return false
-        val totalItems = tabs[currentTab].products.size
+        if (clientTab !in tabs.indices) return false
+        val totalItems = tabs[clientTab].products.size
         val totalPages = (totalItems + 26) / 27
 
-        // Match renderPagination coordinates
         val margin = PAGINATION_MARGIN
         val btnW = PAGINATION_BTN_WIDTH
         val spacing = PAGINATION_SPACING
-        val text = Component.literal("${currentPage + 1} / $totalPages")
+        val text = Component.literal("${clientPage + 1} / $totalPages")
         val textWidth = font.width(text)
 
         val nextX = leftPos + imageWidth - margin - btnW
@@ -217,17 +191,15 @@ class SvoShopScreen(
         val prevX = textX - spacing - btnW
         val btnY = topPos + GAP_Y - 1
 
-        // Prev
-        if (currentPage > 0 && mouseX >= prevX && mouseX <= prevX + PAGINATION_BTN_WIDTH && mouseY >= btnY && mouseY <= btnY + PAGINATION_BTN_WIDTH) {
-            ScoreNetwork.CHANNEL.sendToServer(ShopActionPacket(currentTab, currentPage - 1))
-            menu.handleClientAction(currentTab, currentPage - 1)
+        if (clientPage > 0 && mouseX >= prevX && mouseX <= prevX + PAGINATION_BTN_WIDTH && mouseY >= btnY && mouseY <= btnY + PAGINATION_BTN_WIDTH) {
+            ScoreNetwork.CHANNEL.sendToServer(ShopActionPacket(clientTab, clientPage - 1))
+            menu.handleClientAction(clientTab, clientPage - 1)
             return true
         }
 
-        // Next
-        if (currentPage < totalPages - 1 && mouseX >= nextX && mouseX <= nextX + PAGINATION_BTN_WIDTH && mouseY >= btnY && mouseY <= btnY + PAGINATION_BTN_WIDTH) {
-            ScoreNetwork.CHANNEL.sendToServer(ShopActionPacket(currentTab, currentPage + 1))
-            menu.handleClientAction(currentTab, currentPage + 1)
+        if (clientPage < totalPages - 1 && mouseX >= nextX && mouseX <= nextX + PAGINATION_BTN_WIDTH && mouseY >= btnY && mouseY <= btnY + PAGINATION_BTN_WIDTH) {
+            ScoreNetwork.CHANNEL.sendToServer(ShopActionPacket(clientTab, clientPage + 1))
+            menu.handleClientAction(clientTab, clientPage + 1)
             return true
         }
 
@@ -238,67 +210,26 @@ class SvoShopScreen(
         if (statusTimer <= 0) return
         val msg = statusMessage ?: return
 
-        // Animation
         val fadeTime = 20
         val alpha = if (statusTimer > fadeTime) 1.0f else statusTimer.toFloat() / fadeTime.toFloat()
-        val floatOffset = (100 - statusTimer) * 0.2f
 
         val x = (width - font.width(msg)) / 2
-        val y = (height - imageHeight) / 2 - 42// - floatOffset
+        val y = (height - imageHeight) / 2 - 42
 
         val color = (255 * alpha).toInt() shl 24 or 0xFFFFFF
 
         RenderSystem.enableBlend()
-        guiGraphics.drawString(font, msg, x, y.toInt(), color)
+        guiGraphics.drawString(font, msg, x, y, color)
         RenderSystem.disableBlend()
-    }
-
-    private fun checkStatus() {
-        val current = menu.getStatus()
-        if (current != lastStatus) {
-            lastStatus = current
-            val code = current and 0xFF
-            handleStatusCode(code)
-        }
-
-        if (statusTimer > 0) {
-            statusTimer--
-        } else {
-            statusMessage = null
-        }
-    }
-
-    private fun handleStatusCode(code: Int) {
-        statusTimer = 100 // 5 seconds
-        val status = ShopTransactionResult.fromId(code) ?: return
-
-        statusMessage = when (status) {
-            ShopTransactionResult.SUCCESS -> Component.translatable("gui.score.shop.transaction.success").withStyle(net.minecraft.ChatFormatting.GREEN)
-            ShopTransactionResult.NOT_ENOUGH_MONEY -> Component.translatable("gui.score.shop.transaction.not_enough_money").withStyle(net.minecraft.ChatFormatting.RED)
-            ShopTransactionResult.NO_SPACE -> Component.translatable("gui.score.shop.transaction.no_space").withStyle(net.minecraft.ChatFormatting.RED)
-            ShopTransactionResult.PERMISSION_DENIED -> Component.translatable("gui.score.shop.transaction.permission_denied").withStyle(net.minecraft.ChatFormatting.RED)
-            ShopTransactionResult.WORLD_NOT_LOADED -> Component.translatable("gui.score.shop.transaction.world_not_loaded").withStyle(net.minecraft.ChatFormatting.RED)
-            ShopTransactionResult.ENTITY_SPAWN_FAILED -> Component.translatable("gui.score.shop.transaction.entity_spawn_failed").withStyle(net.minecraft.ChatFormatting.RED)
-            is ShopTransactionResult.EntitySpawned -> Component.literal("Ваш ${status.entityName} появился на платформе ${status.platformName}").withStyle(net.minecraft.ChatFormatting.GREEN)
-            is ShopTransactionResult.SPAWN_PLATFORM_OCCUPIED -> {
-                val categories = status.categories.joinToString(", ")
-                Component.literal("Не удалось найти свободную платформу типа $categories. Освободите хотя бы одну, чтобы совершить покупку").withStyle(net.minecraft.ChatFormatting.RED)
-            }
-            is ShopTransactionResult.NO_SPAWN_PLATFORMS -> {
-                val categories = status.categories.joinToString(", ")
-                Component.literal("Не настроены платформы спавна для категорий: $categories").withStyle(net.minecraft.ChatFormatting.RED)
-            }
-        }
+        
+        statusTimer--
     }
 
     /**
      * Обрабатывает результат транзакции, полученный через пакет.
-     * Этот метод вызывается из Handler пакета ShopTransactionResultPacket.
-     * 
-     * @param result Результат транзакции для отображения
      */
     fun handleTransactionResult(result: ShopTransactionResult) {
-        statusTimer = 100 // 5 секунд
+        statusTimer = 100
         
         statusMessage = when (result) {
             ShopTransactionResult.SUCCESS -> 
@@ -337,12 +268,17 @@ class SvoShopScreen(
 
     /**
      * Обновляет баланс игрока на клиенте.
-     * Этот метод вызывается из Handler пакета PlayerBalancePacket.
-     *
-     * @param balance Новое значение баланса (полное Int32 значение)
      */
     fun updateBalance(balance: Int) {
         clientBalance = balance
+    }
+
+    /**
+     * Обновляет состояние магазина (вкладка и страница).
+     */
+    fun updateShopState(tabIndex: Int, pageIndex: Int) {
+        clientTab = tabIndex
+        clientPage = pageIndex
     }
 
     /**

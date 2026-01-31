@@ -13,7 +13,6 @@ import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.EntityBlock
 import net.minecraft.world.level.block.SoundType
 import net.minecraft.world.level.block.entity.BlockEntity
-import net.minecraft.world.level.block.state.BlockBehaviour
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.level.block.state.StateDefinition
 import net.minecraft.world.level.block.state.properties.BlockStateProperties
@@ -26,18 +25,26 @@ import net.minecraft.world.phys.shapes.CollisionContext
 import net.minecraft.world.phys.shapes.Shapes
 import net.minecraft.world.phys.shapes.VoxelShape
 import net.minecraft.world.entity.player.Player
+import net.minecraft.world.level.block.state.BlockBehaviour
+import net.minecraft.world.phys.BlockHitResult
 
-class SvoShopBlock : Block(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.0f).sound(SoundType.METAL)), EntityBlock {
-
+class SvoShopBlock:
+    Block(
+    BlockBehaviour.Properties.of()
+        .mapColor(MapColor.METAL)
+        .strength(3.0f)
+        .sound(SoundType.METAL)
+    ), EntityBlock
+{
     companion object {
         val FACING: DirectionProperty = BlockStateProperties.HORIZONTAL_FACING
-    }
 
-    private val SHAPE_BASE = Shapes.box(0.0, 0.0, 0.0, 1.0, 2.0 / 16.0, 1.0)
-    private val SHAPE_FRONT_N = Shapes.or(SHAPE_BASE, Shapes.box(0.0, 2.0 / 16.0, 0.0, 1.0, 1.0, 2.0 / 16.0))
-    private val SHAPE_FRONT_S = Shapes.or(SHAPE_BASE, Shapes.box(0.0, 2.0 / 16.0, 14.0 / 16.0, 1.0, 1.0, 1.0))
-    private val SHAPE_FRONT_W = Shapes.or(SHAPE_BASE, Shapes.box(0.0, 2.0 / 16.0, 0.0, 2.0 / 16.0, 1.0, 1.0))
-    private val SHAPE_FRONT_E = Shapes.or(SHAPE_BASE, Shapes.box(14.0 / 16.0, 2.0 / 16.0, 0.0, 1.0, 1.0, 1.0))
+        private val SHAPE_BASE = Shapes.box(0.0, 0.0, 0.0, 1.0, 2.0 / 16.0, 1.0)
+        private val SHAPE_FRONT_N = Shapes.or(SHAPE_BASE, Shapes.box(0.0, 2.0 / 16.0, 0.0, 1.0, 1.0, 2.0 / 16.0))
+        private val SHAPE_FRONT_S = Shapes.or(SHAPE_BASE, Shapes.box(0.0, 2.0 / 16.0, 14.0 / 16.0, 1.0, 1.0, 1.0))
+        private val SHAPE_FRONT_W = Shapes.or(SHAPE_BASE, Shapes.box(0.0, 2.0 / 16.0, 0.0, 2.0 / 16.0, 1.0, 1.0))
+        private val SHAPE_FRONT_E = Shapes.or(SHAPE_BASE, Shapes.box(14.0 / 16.0, 2.0 / 16.0, 0.0, 1.0, 1.0, 1.0))
+    }
 
     init {
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH))
@@ -51,11 +58,13 @@ class SvoShopBlock : Block(BlockBehaviour.Properties.of().mapColor(MapColor.META
         return defaultBlockState().setValue(FACING, context.horizontalDirection)
     }
 
+    @Deprecated("Deprecated in Java")
     @Suppress("DEPRECATION")
     override fun rotate(state: BlockState, rotation: Rotation): BlockState {
         return state.setValue(FACING, rotation.rotate(state.getValue(FACING)))
     }
 
+    @Deprecated("Deprecated in Java")
     @Suppress("DEPRECATION")
     override fun mirror(state: BlockState, mirror: Mirror): BlockState {
         return rotate(state, mirror.getRotation(state.getValue(FACING)))
@@ -72,7 +81,7 @@ class SvoShopBlock : Block(BlockBehaviour.Properties.of().mapColor(MapColor.META
         pPos: BlockPos,
         pPlayer: Player,
         pHand: InteractionHand,
-        pHit: net.minecraft.world.phys.BlockHitResult
+        pHit: BlockHitResult
     ): InteractionResult {
         if (!pLevel.isClientSide) {
             val blockEntity = pLevel.getBlockEntity(pPos)
@@ -86,6 +95,7 @@ class SvoShopBlock : Block(BlockBehaviour.Properties.of().mapColor(MapColor.META
         return InteractionResult.SUCCESS
     }
 
+    @Deprecated("Deprecated in Java")
     @Suppress("DEPRECATION")
     override fun getShape(state: BlockState, level: BlockGetter, pos: BlockPos, context: CollisionContext): VoxelShape {
         return when (state.getValue(FACING)) {

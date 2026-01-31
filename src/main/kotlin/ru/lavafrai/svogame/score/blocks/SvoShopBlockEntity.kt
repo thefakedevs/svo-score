@@ -1,6 +1,9 @@
 package ru.lavafrai.svogame.score.blocks
 
+import net.minecraft.ChatFormatting
 import net.minecraft.core.BlockPos
+import net.minecraft.nbt.ListTag
+import net.minecraft.nbt.StringTag
 import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
@@ -8,6 +11,7 @@ import net.minecraft.world.MenuProvider
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.inventory.AbstractContainerMenu
+import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.block.entity.BlockEntity
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraftforge.network.PacketDistributor
@@ -20,7 +24,6 @@ import ru.lavafrai.svogame.score.gui.ShopTransactionResult
 import ru.lavafrai.svogame.score.gui.SvoShopMenu
 import ru.lavafrai.svogame.score.network.ScoreNetwork
 import ru.lavafrai.svogame.score.network.packets.ShopContentPacket
-import net.minecraft.world.item.ItemStack
 
 class SvoShopBlockEntity(
     pPos: BlockPos,
@@ -30,7 +33,6 @@ class SvoShopBlockEntity(
     pPos,
     pBlockState,
 ), MenuProvider {
-
     override fun getDisplayName(): Component {
         return Component.literal("SVO Shop")
     }
@@ -39,16 +41,8 @@ class SvoShopBlockEntity(
         return SvoShopMenu(pContainerId, pPlayerInventory, this)
     }
 
-    fun getShopTabs(): List<ShopTab> {
-        return ShopConfigManager.getTabs()
-    }
-
     fun getVisibleTabs(player: Player): List<ShopTab> {
         return ShopConfigManager.getFilteredTabs(player)
-    }
-
-    fun canBuy(player: Player, item: ItemStack): Boolean {
-        return ShopTransactionService.canPurchase(player, item)
     }
 
     fun canBuy(player: Player, product: ShopProduct): Boolean {
