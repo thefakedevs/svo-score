@@ -10,6 +10,7 @@ import ru.lavafrai.svogame.score.network.packets.ShopActionPacket
 import ru.lavafrai.svogame.score.network.packets.ShopContentPacket
 import ru.lavafrai.svogame.score.network.packets.ShopTransactionResultPacket
 import ru.lavafrai.svogame.score.network.packets.PlayerBalancePacket
+import ru.lavafrai.svogame.score.network.packets.ShopStatePacket
 
 object ScoreNetwork {
     private const val PROTOCOL_VERSION = "1"
@@ -51,6 +52,13 @@ object ScoreNetwork {
             PlayerBalancePacket::encode,
             PlayerBalancePacket::decode,
             PlayerBalancePacket::handle
+        )
+        CHANNEL.registerMessage(
+            nextId(),
+            ShopStatePacket::class.java,
+            ShopStatePacket::encode,
+            ShopStatePacket::decode,
+            ShopStatePacket::handle
         )
     }
 }

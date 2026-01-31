@@ -9,7 +9,6 @@ import java.util.function.Supplier
 
 /**
  * Пакет для передачи результата транзакции от сервера к клиенту.
- * Содержит сериализованное строковое представление ShopTransactionResult.
  */
 class ShopTransactionResultPacket(val serializedResult: String) {
 
@@ -33,7 +32,6 @@ class ShopTransactionResultPacket(val serializedResult: String) {
          */
         fun handle(packet: ShopTransactionResultPacket, ctx: Supplier<NetworkEvent.Context>) {
             ctx.get().enqueueWork {
-                // Выполняется в главном потоке клиента
                 val minecraft = Minecraft.getInstance()
                 val screen = minecraft.screen
 

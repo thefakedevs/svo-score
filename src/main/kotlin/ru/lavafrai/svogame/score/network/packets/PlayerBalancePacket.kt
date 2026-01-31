@@ -8,7 +8,6 @@ import java.util.function.Supplier
 
 /**
  * Пакет для передачи баланса игрока от сервера к клиенту.
- * Используется вместо DataSlot, так как DataSlot ограничен 16 битами (short).
  */
 class PlayerBalancePacket(val balance: Int) {
 
@@ -32,7 +31,6 @@ class PlayerBalancePacket(val balance: Int) {
          */
         fun handle(packet: PlayerBalancePacket, ctx: Supplier<NetworkEvent.Context>) {
             ctx.get().enqueueWork {
-                // Выполняется в главном потоке клиента
                 val minecraft = Minecraft.getInstance()
                 val screen = minecraft.screen
 

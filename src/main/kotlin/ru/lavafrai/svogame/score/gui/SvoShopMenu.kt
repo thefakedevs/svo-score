@@ -8,7 +8,6 @@ import net.minecraft.world.entity.player.Player
 import net.minecraft.world.inventory.AbstractContainerMenu
 import net.minecraft.world.inventory.ClickType
 import net.minecraft.world.inventory.ContainerLevelAccess
-import net.minecraft.world.inventory.DataSlot
 import net.minecraft.world.inventory.Slot
 import net.minecraft.world.item.ItemStack
 import net.minecraftforge.items.IItemHandler
@@ -22,6 +21,7 @@ import ru.lavafrai.svogame.score.economy.ShopTransactionService
 import ru.lavafrai.svogame.score.network.ScoreNetwork
 import ru.lavafrai.svogame.score.network.packets.ShopTransactionResultPacket
 import ru.lavafrai.svogame.score.network.packets.PlayerBalancePacket
+import ru.lavafrai.svogame.score.network.packets.ShopStatePacket
 
 class SvoShopMenu(
     pContainerId: Int,
@@ -31,10 +31,10 @@ class SvoShopMenu(
 ): AbstractContainerMenu(Registration.SVO_SHOP_MENU, pContainerId) {
     private val levelAccess = ContainerLevelAccess.create(blockEntity.level!!, blockEntity.blockPos)
     val player: Player = inv.player
-    private val balanceData = DataSlot.standalone()
-    private val statusData = DataSlot.standalone()
-    private val tabData = DataSlot.standalone()
-    private val pageData = DataSlot.standalone()
+    
+    // Состояние магазина (синхронизируется через каналы)
+    private var currentTab: Int = 0
+    private var currentPage: Int = 0
 
     companion object {
         private const val HOTBAR_SLOT_COUNT = 9
@@ -60,17 +60,13 @@ class SvoShopMenu(
     )
 
     init {
-        // checkContainerSize(inv, 27) // removed as strict check not applicable
         addPlayerInventory(inv)
         addBlockEntitySlots()
-        addDataSlot(balanceData)
-        addDataSlot(statusData)
-        addDataSlot(tabData)
-        addDataSlot(pageData)
 
-        // Initial load
+        // Начальная загрузка и синхронизация
         if (!inv.player.level().isClientSide) {
             loadPage()
+            syncState()
         }
     }
 
@@ -86,18 +82,16 @@ class SvoShopMenu(
                     // Найти соответствующий ShopProduct по индексу слота
                     val slotIndex = pSlotId - TE_INVENTORY_FIRST_SLOT_INDEX
                     val tabs = blockEntity.getVisibleTabs(pPlayer)
-                    val tabIndex = tabData.get()
-                    val pageIndex = pageData.get()
                     
-                    if (tabIndex in tabs.indices) {
-                        val allItems = tabs[tabIndex].products
+                    if (currentTab in tabs.indices) {
+                        val allItems = tabs[currentTab].products
                         val allowedItems = allItems.filter { blockEntity.canBuy(pPlayer, it) }
-                        val productIndex = pageIndex * 27 + slotIndex
+                        val productIndex = currentPage * 27 + slotIndex
                         
                         if (productIndex in allowedItems.indices) {
                             val product = allowedItems[productIndex]
                             val result = blockEntity.processTransaction(pPlayer, product)
-                            setStatus(result)
+                            sendTransactionResult(result)
                         }
                     }
                 }
@@ -107,36 +101,41 @@ class SvoShopMenu(
         super.clicked(pSlotId, pButton, pClickType, pPlayer)
     }
 
-    private fun setStatus(code: ShopTransactionResult) {
+    private fun sendTransactionResult(result: ShopTransactionResult) {
         if (player is ServerPlayer) {
-            val serialized = ShopTransactionResultSerializer.serialize(code)
+            val serialized = ShopTransactionResultSerializer.serialize(result)
             val packet = ShopTransactionResultPacket(serialized)
             ScoreNetwork.CHANNEL.send(
                 PacketDistributor.PLAYER.with { player },
                 packet
             )
         }
-
         broadcastChanges()
     }
 
-    fun getStatus(): Int {
-        return statusData.get()
-    }
+    fun getTab(): Int = currentTab
 
-    fun getTab(): Int {
-        return tabData.get()
-    }
-
-    fun getPage(): Int {
-        return pageData.get()
-    }
+    fun getPage(): Int = currentPage
 
     fun handleClientAction(tabIndex: Int, pageIndex: Int) {
-        tabData.set(tabIndex)
-        pageData.set(pageIndex)
+        currentTab = tabIndex
+        currentPage = pageIndex
         loadPage()
+        syncState()
         broadcastChanges()
+    }
+    
+    /**
+     * Синхронизирует состояние магазина с клиентом через каналы
+     */
+    private fun syncState() {
+        if (player is ServerPlayer) {
+            val packet = ShopStatePacket(currentTab, currentPage)
+            ScoreNetwork.CHANNEL.send(
+                PacketDistributor.PLAYER.with { player },
+                packet
+            )
+        }
     }
 
     /**
@@ -150,15 +149,12 @@ class SvoShopMenu(
     private fun loadPage() {
         if (shopInventory is ItemStackHandler) {
             val tabs = blockEntity.getVisibleTabs(player)
-            val tabIndex = tabData.get()
-            val pageIndex = pageData.get()
 
-            if (tabIndex in tabs.indices) {
-                val allItems = tabs[tabIndex].products
-                // Only show allowed items
+            if (currentTab in tabs.indices) {
+                val allItems = tabs[currentTab].products
                 val allowedItems = allItems.filter { blockEntity.canBuy(player, it) }
                 
-                val start = pageIndex * 27
+                val start = currentPage * 27
                 
                 for (i in 0 until 27) {
                     if (start + i < allowedItems.size) {
@@ -176,23 +172,16 @@ class SvoShopMenu(
     override fun broadcastChanges() {
         if (!player.level().isClientSide && player is ServerPlayer) {
             val moneyManager = PlayerBalanceManager.get(player.level() as ServerLevel)
-            val fullBalance = moneyManager.getBalance(player.uuid)
+            val balance = moneyManager.getBalance(player.uuid)
 
-            // DataSlot для обратной совместимости (ограничен 16 битами)
-            balanceData.set(fullBalance.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()))
-
-            // Отправка полного баланса через пакет
-            val packet = PlayerBalancePacket(fullBalance)
+            // Отправка баланса через канал
+            val packet = PlayerBalancePacket(balance)
             ScoreNetwork.CHANNEL.send(
                 PacketDistributor.PLAYER.with { player },
                 packet
             )
         }
         super.broadcastChanges()
-    }
-
-    fun getBalance(): Int {
-        return balanceData.get()
     }
 
     override fun quickMoveStack(playerIn: Player, index: Int): ItemStack {
