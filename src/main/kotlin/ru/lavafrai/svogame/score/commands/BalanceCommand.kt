@@ -8,7 +8,6 @@ import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.Commands
 import net.minecraft.commands.arguments.EntityArgument
 import net.minecraft.network.chat.Component
-import net.minecraft.server.level.ServerPlayer
 import ru.lavafrai.svogame.score.economy.PlayerBalanceManager
 
 object BalanceCommand {
@@ -16,8 +15,16 @@ object BalanceCommand {
         dispatcher.register(
             Commands.literal("balance")
                 .executes(::checkBalance)
-                .then(
+                .then(Commands.literal("send")
+                    .then(
                     Commands.argument("target", EntityArgument.player())
+                        .then(
+                            Commands.argument("amount", IntegerArgumentType.integer(1)).executes(::payPlayer)
+                        )
+                    )
+                )
+                .then(
+                    Commands.argument("target", EntityArgument.players())
                         .requires { it.hasPermission(2) }
                         .executes(::checkOtherBalance)
                 )
@@ -59,16 +66,27 @@ object BalanceCommand {
         val moneyManager = PlayerBalanceManager.get(player.level() as net.minecraft.server.level.ServerLevel)
         val balance = moneyManager.getBalance(player.uuid)
 
-        context.source.sendSuccess({ Component.literal("Your balance: $balance").withStyle(ChatFormatting.GREEN) }, false)
+        context.source.sendSuccess({ Component.translatable("message.balance.info",balance).withStyle(ChatFormatting.GREEN) }, false)
         return 1
     }
 
     private fun checkOtherBalance(context: CommandContext<CommandSourceStack>): Int {
-        val target = EntityArgument.getPlayer(context, "target")
-        val moneyManager = PlayerBalanceManager.get(target.level() as net.minecraft.server.level.ServerLevel)
-        val balance = moneyManager.getBalance(target.uuid)
+        val targets = EntityArgument.getPlayers(context, "target")
 
-        context.source.sendSuccess({ Component.literal("${target.name.string}'s balance: $balance").withStyle(ChatFormatting.GREEN) }, false)
+        if (targets.size == 1) {
+            val target = targets.first()
+            val moneyManager = PlayerBalanceManager.get(target.level() as net.minecraft.server.level.ServerLevel)
+            val balance = moneyManager.getBalance(target.uuid)
+            context.source.sendSuccess({ Component.literal("${target.name.string}'s balance: $balance").withStyle(ChatFormatting.GREEN) }, false)
+        } else {
+            val balanceInfo = targets.joinToString("\n") { target ->
+                val moneyManager = PlayerBalanceManager.get(target.level() as net.minecraft.server.level.ServerLevel)
+                val balance = moneyManager.getBalance(target.uuid)
+                "  ${target.name.string}: $balance"
+            }
+            context.source.sendSuccess({ Component.literal("Balances:\n$balanceInfo").withStyle(ChatFormatting.GREEN) }, false)
+        }
+
         return 1
     }
 
@@ -101,6 +119,23 @@ object BalanceCommand {
 
         moneyManager.setBalance(target.uuid, 0)
         context.source.sendSuccess({ Component.literal("Cleared balance of ${target.name.string}").withStyle(ChatFormatting.GREEN) }, true)
+        return 1
+    }
+
+    private fun payPlayer(context: CommandContext<CommandSourceStack>): Int {
+        val sender = context.source.playerOrException
+        val target = EntityArgument.getPlayer(context, "target")
+        val amount = IntegerArgumentType.getInteger(context, "amount")
+
+        val moneyManager = PlayerBalanceManager.get(sender.level() as net.minecraft.server.level.ServerLevel)
+
+        if (moneyManager.removeBalance(sender.uuid, amount)) {
+            moneyManager.addBalance(target.uuid, amount)
+            context.source.sendSuccess({ Component.translatable("message.pay.success", amount, target.name.string, moneyManager.getBalance(sender.uuid)).withStyle(ChatFormatting.GREEN) }, false)
+            target.sendSystemMessage(Component.translatable("message.pay.recieve", amount, sender.name.string, moneyManager.getBalance(target.uuid)).withStyle(ChatFormatting.GREEN))
+        } else {
+            context.source.sendFailure(Component.translatable("message.pay.not_enough_money", moneyManager.getBalance(sender.uuid)).withStyle(ChatFormatting.RED))
+        }
         return 1
     }
 }
