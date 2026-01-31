@@ -127,6 +127,9 @@ object ScoreEventHandler {
     @SubscribeEvent
     fun onPlayerJoin(event: PlayerEvent.PlayerLoggedInEvent) {
         val player = event.entity as? ServerPlayer ?: return
+        if (!SvoGameApi.isGameRunning()) {
+            return
+        }
         val playerId = player.uuid.toString()
         if (playersReceivedStartBonus.contains(playerId)) {
             return
