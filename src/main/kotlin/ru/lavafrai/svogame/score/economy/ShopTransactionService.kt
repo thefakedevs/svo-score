@@ -11,6 +11,7 @@ import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
 import net.minecraftforge.registries.ForgeRegistries
 import ru.lavafrai.svogame.score.gui.ShopTransactionResult
+import ru.lavafrai.svogame.score.misc.ScoreFormatter
 
 /**
  * Сервис для обработки транзакций покупок в магазине.
@@ -209,7 +210,7 @@ object ShopTransactionService {
      * @return Отформатированный ItemStack с ценой и lore
      */
     fun formatTradeProduct(product: ShopProduct): ItemStack {
-        val displayStack = when (product) {
+        var displayStack = when (product) {
             is ShopProduct.ItemProduct -> product.itemStack.copy()
             is ShopProduct.EntityProduct -> product.displayItem.copy()
         }
@@ -235,37 +236,8 @@ object ShopTransactionService {
                 }
             }
         }
-        
-        // Получаем или создаем display tag
-        val display = if (tag.contains("display", 10)) {
-            tag.getCompound("display")
-        } else {
-            val d = CompoundTag()
-            tag.put("display", d)
-            d
-        }
-        
-        // Получаем существующий lore или создаем новый
-        val loreList = if (display.contains("Lore", 9)) {
-            display.getList("Lore", 8)
-        } else {
-            val newLore = ListTag()
-            display.put("Lore", newLore)
-            newLore
-        }
-        
-        // Добавляем пользовательский lore из конфигурации (если есть)
-        product.lore.forEach {
-            loreList.add(StringTag.valueOf(Component.Serializer.toJson(Component.literal(it))))
-        }
-        
-        // Добавляем строку с ценой в конец
-        loreList.add(StringTag.valueOf(
-            Component.Serializer.toJson(
-                Component.translatable("gui.score.shop.price", product.price)
-                    .withStyle(ChatFormatting.GOLD)
-            )
-        ))
+
+        displayStack = injectPriceLore(displayStack, product.price.toLong())
         
         // Добавление фильтров
         if (product.filters.isNotEmpty()) {
@@ -277,5 +249,42 @@ object ShopTransactionService {
         }
         
         return displayStack
+    }
+
+    fun injectPriceLore(
+        itemStack: ItemStack,
+        price: Long
+    ): ItemStack {
+        val stack = itemStack.copy()
+        val tag = stack.orCreateTag
+
+        // Получаем или создаем display tag
+        val display = if (tag.contains("display", 10)) {
+            tag.getCompound("display")
+        } else {
+            val d = CompoundTag()
+            tag.put("display", d)
+            d
+        }
+
+        // Получаем существующий lore или создаем новый
+        val loreList = if (display.contains("Lore", 9)) {
+            display.getList("Lore", 8)
+        } else {
+            val newLore = ListTag()
+            display.put("Lore", newLore)
+            newLore
+        }
+
+        // Добавляем строку с ценой в конец
+        if (loreList.isNotEmpty()) loreList.add(StringTag.valueOf(""))
+        loreList.add(StringTag.valueOf(
+            Component.Serializer.toJson(
+                Component.translatable("gui.score.shop.price", ScoreFormatter.formatPrice(price))
+                    .withStyle(ChatFormatting.GOLD)
+            )
+        ))
+
+        return stack
     }
 }

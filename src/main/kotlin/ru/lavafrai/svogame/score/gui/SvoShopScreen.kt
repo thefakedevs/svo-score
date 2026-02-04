@@ -7,6 +7,7 @@ import net.minecraft.client.renderer.GameRenderer
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.entity.player.Inventory
+import ru.lavafrai.svogame.score.misc.ScoreFormatter
 import ru.lavafrai.svogame.score.network.ScoreNetwork
 import ru.lavafrai.svogame.score.network.packets.ShopActionPacket
 
@@ -104,7 +105,7 @@ class SvoShopScreen(
 
         renderPagination(pGuiGraphics, pMouseX, pMouseY)
 
-        val balanceText = Component.translatable("gui.score.shop.balance", clientBalance)
+        val balanceText = Component.translatable("gui.score.shop.balance", ScoreFormatter.formatBalanceAccurate(clientBalance.toLong()))
         val xPos = imageWidth - font.width(balanceText) - 6
         pGuiGraphics.drawString(font, balanceText, xPos, titleLabelY, COLOR_DEFAULT, false)
     }
