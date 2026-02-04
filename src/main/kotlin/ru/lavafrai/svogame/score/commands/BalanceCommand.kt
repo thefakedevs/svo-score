@@ -32,7 +32,7 @@ object BalanceCommand {
                     Commands.literal("add")
                         .requires { it.hasPermission(2) }
                         .then(
-                            Commands.argument("target", EntityArgument.player())
+                            Commands.argument("target", EntityArgument.players())
                                 .then(
                                     Commands.argument("amount", IntegerArgumentType.integer(1))
                                         .executes(::addBalance)
@@ -43,7 +43,7 @@ object BalanceCommand {
                     Commands.literal("remove")
                         .requires { it.hasPermission(2) }
                         .then(
-                            Commands.argument("target", EntityArgument.player())
+                            Commands.argument("target", EntityArgument.players())
                                 .then(
                                     Commands.argument("amount", IntegerArgumentType.integer(1))
                                         .executes(::removeBalance)
@@ -54,7 +54,7 @@ object BalanceCommand {
                     Commands.literal("clear")
                         .requires { it.hasPermission(2) }
                         .then(
-                            Commands.argument("target", EntityArgument.player())
+                            Commands.argument("target", EntityArgument.players())
                                 .executes(::clearBalance)
                         )
                 )
@@ -91,34 +91,63 @@ object BalanceCommand {
     }
 
     private fun addBalance(context: CommandContext<CommandSourceStack>): Int {
-        val target = EntityArgument.getPlayer(context, "target")
+        val targets = EntityArgument.getPlayers(context, "target")
         val amount = IntegerArgumentType.getInteger(context, "amount")
-        val moneyManager = PlayerBalanceManager.get(target.level() as net.minecraft.server.level.ServerLevel)
 
-        moneyManager.addBalance(target.uuid, amount)
-        context.source.sendSuccess({ Component.literal("Added $amount to ${target.name.string}").withStyle(ChatFormatting.GREEN) }, true)
+        if (targets.size == 1) {
+            val target = targets.first()
+            val moneyManager = PlayerBalanceManager.get(target.level() as net.minecraft.server.level.ServerLevel)
+            moneyManager.addBalance(target.uuid, amount)
+            context.source.sendSuccess({ Component.literal("Added $amount to ${target.name.string}").withStyle(ChatFormatting.GREEN) }, true)
+        } else {
+            targets.forEach { target ->
+                val moneyManager = PlayerBalanceManager.get(target.level() as net.minecraft.server.level.ServerLevel)
+                moneyManager.addBalance(target.uuid, amount)
+            }
+            context.source.sendSuccess({ Component.literal("Added $amount to ${targets.size} players").withStyle(ChatFormatting.GREEN) }, true)
+        }
+
         return 1
     }
 
     private fun removeBalance(context: CommandContext<CommandSourceStack>): Int {
-        val target = EntityArgument.getPlayer(context, "target")
+        val targets = EntityArgument.getPlayers(context, "target")
         val amount = IntegerArgumentType.getInteger(context, "amount")
-        val moneyManager = PlayerBalanceManager.get(target.level() as net.minecraft.server.level.ServerLevel)
 
-        if (moneyManager.removeBalance(target.uuid, amount)) {
-             context.source.sendSuccess({ Component.literal("Removed $amount from ${target.name.string}").withStyle(ChatFormatting.GREEN) }, true)
+        if (targets.size == 1) {
+            val target = targets.first()
+            val moneyManager = PlayerBalanceManager.get(target.level() as net.minecraft.server.level.ServerLevel)
+
+            if (moneyManager.removeBalance(target.uuid, amount)) {
+                context.source.sendSuccess({ Component.literal("Removed $amount from ${target.name.string}").withStyle(ChatFormatting.GREEN) }, true)
+            } else {
+                context.source.sendFailure(Component.literal("${target.name.string} does not have enough money."))
+            }
         } else {
-             context.source.sendFailure(Component.literal("Player does not have enough money."))
+            targets.forEach { target ->
+                val moneyManager = PlayerBalanceManager.get(target.level() as net.minecraft.server.level.ServerLevel)
+                moneyManager.removeBalance(target.uuid, amount)
+            }
+            context.source.sendSuccess({ Component.literal("Removed $amount from ${targets.size} players").withStyle(ChatFormatting.GREEN) }, true)
         }
         return 1
     }
 
     private fun clearBalance(context: CommandContext<CommandSourceStack>): Int {
-        val target = EntityArgument.getPlayer(context, "target")
-        val moneyManager = PlayerBalanceManager.get(target.level() as net.minecraft.server.level.ServerLevel)
+        val targets = EntityArgument.getPlayers(context, "target")
 
-        moneyManager.setBalance(target.uuid, 0)
-        context.source.sendSuccess({ Component.literal("Cleared balance of ${target.name.string}").withStyle(ChatFormatting.GREEN) }, true)
+        if (targets.size == 1) {
+            val target = targets.first()
+            val moneyManager = PlayerBalanceManager.get(target.level() as net.minecraft.server.level.ServerLevel)
+            moneyManager.setBalance(target.uuid, 0)
+            context.source.sendSuccess({ Component.literal("Cleared balance of ${target.name.string}").withStyle(ChatFormatting.GREEN) }, true)
+        } else {
+            targets.forEach { target ->
+                val moneyManager = PlayerBalanceManager.get(target.level() as net.minecraft.server.level.ServerLevel)
+                moneyManager.setBalance(target.uuid, 0)
+            }
+            context.source.sendSuccess({ Component.literal("Cleared balance of ${targets.size} players").withStyle(ChatFormatting.GREEN) }, true)
+        }
         return 1
     }
 
