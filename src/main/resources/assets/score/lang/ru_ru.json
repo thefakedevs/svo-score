@@ -13,5 +13,9 @@
   "message.score.vehicle_frag_reward": "§aВы получили §6%s §aза уничтожение вражеского транспорта!",
   "message.score.vehicle_teamkill_penalty": "§cВам начислен штраф §6%s §cза уничтожение союзного транспорта! Тимкиллы - это не хорошо, если продолжите, будете забанены!",
   "message.score.suicide": "§cСамоубийства — не особо хорошо, так что вы оштрафованы на §6%s§c.",
-  "message.score.start_bonus": "§aВам выдан стартовый бонус в размере §6%s §a! Удачи в бою!"
+  "message.score.start_bonus": "§aВам выдан стартовый бонус в размере §6%s §a! Удачи в бою!",
+  "message.balance.info": "§eВаш текущий баланс: §6%s",
+  "message.pay.success": "Вы перевели %s игроку %s. Ваш баланс: %s",
+  "message.pay.recieve": "Вы получили %s от %s. Ваш баланс: %s",
+  "message.pay.not_enough_money": "У вас недостаточно средств для перевода. Ваш баланс: %s"
 }
