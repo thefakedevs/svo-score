@@ -17,5 +17,6 @@
   "message.pay.success": "Ви перевели %s гравцю %s. Ваш баланс: %s",
   "message.pay.recieve": "Ви отримали %s від %s. Ваш баланс: %s",
   "message.pay.not_enough_money": "У вас недостатньо коштів для переказу. Ваш баланс: %s",
-  "message.score.start_bonus": "§aВи отримали стартовий бонус у розмірі §6%s §a! Удачі!"
+  "message.score.start_bonus": "§aВи отримали стартовий бонус у розмірі §6%s §a! Удачі!",
+  "message.balance.added": "Ви отримали %s. Ваш баланс: %s"
 }

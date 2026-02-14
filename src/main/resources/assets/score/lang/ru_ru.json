@@ -19,5 +19,6 @@
   "message.balance.info": "§eВаш текущий баланс: §6%s",
   "message.pay.success": "Вы перевели %s игроку %s. Ваш баланс: %s",
   "message.pay.recieve": "Вы получили %s от %s. Ваш баланс: %s",
-  "message.pay.not_enough_money": "У вас недостаточно средств для перевода. Ваш баланс: %s"
+  "message.pay.not_enough_money": "У вас недостаточно средств для перевода. Ваш баланс: %s",
+  "message.balance.added": "Вы получили %s. Ваш баланс: %s"
 }

@@ -98,11 +98,13 @@ object BalanceCommand {
             val target = targets.first()
             val moneyManager = PlayerBalanceManager.get(target.level() as net.minecraft.server.level.ServerLevel)
             moneyManager.addBalance(target.uuid, amount)
+            target.sendSystemMessage(Component.translatable("message.balance.added", amount, moneyManager.getBalance(target.uuid)).withStyle(ChatFormatting.GREEN))
             context.source.sendSuccess({ Component.literal("Added $amount to ${target.name.string}").withStyle(ChatFormatting.GREEN) }, true)
         } else {
             targets.forEach { target ->
                 val moneyManager = PlayerBalanceManager.get(target.level() as net.minecraft.server.level.ServerLevel)
                 moneyManager.addBalance(target.uuid, amount)
+                target.sendSystemMessage(Component.translatable("message.balance.added", amount, moneyManager.getBalance(target.uuid)).withStyle(ChatFormatting.GREEN))
             }
             context.source.sendSuccess({ Component.literal("Added $amount to ${targets.size} players").withStyle(ChatFormatting.GREEN) }, true)
         }

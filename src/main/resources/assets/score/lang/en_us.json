@@ -19,5 +19,6 @@
   "message.balance.info": "§eYour current balance: §6%s",
   "message.pay.success": "You transferred %s to player %s. Your balance: %s",
   "message.pay.recieve": "You received %s from %s. Your balance: %s",
-  "message.pay.not_enough_money": "You don't have enough funds to transfer. Your balance: %s"
+  "message.pay.not_enough_money": "You don't have enough funds to transfer. Your balance: %s",
+  "message.balance.added": "You recived %s. Your balance: %s"
 }
