@@ -38,7 +38,7 @@ object BalanceCommand {
                     Commands.literal("add")
                         .requires { it.hasPermission(2) }
                         .then(
-                            Commands.argument("target", EntityArgument.player())
+                            Commands.argument("target", EntityArgument.players())
                                 .then(
                                     Commands.argument("amount", IntegerArgumentType.integer(1))
                                         .executes(::addBalance)
@@ -49,7 +49,7 @@ object BalanceCommand {
                     Commands.literal("remove")
                         .requires { it.hasPermission(2) }
                         .then(
-                            Commands.argument("target", EntityArgument.player())
+                            Commands.argument("target", EntityArgument.players())
                                 .then(
                                     Commands.argument("amount", IntegerArgumentType.integer(1))
                                         .executes(::removeBalance)
@@ -60,7 +60,7 @@ object BalanceCommand {
                     Commands.literal("clear")
                         .requires { it.hasPermission(2) }
                         .then(
-                            Commands.argument("target", EntityArgument.player())
+                            Commands.argument("target", EntityArgument.players())
                                 .executes(::clearBalance)
                         )
                 )
@@ -96,7 +96,7 @@ object BalanceCommand {
     }
 
     private fun addBalance(context: CommandContext<CommandSourceStack>): Int {
-        val target = EntityArgument.getPlayer(context, "target")
+        val targets = EntityArgument.getPlayers(context, "target")
         val amount = IntegerArgumentType.getInteger(context, "amount")
         balanceManager(target).addBalance(target.uuid, amount)
         refreshShop(target)
@@ -108,7 +108,7 @@ object BalanceCommand {
     }
 
     private fun removeBalance(context: CommandContext<CommandSourceStack>): Int {
-        val target = EntityArgument.getPlayer(context, "target")
+        val targets = EntityArgument.getPlayers(context, "target")
         val amount = IntegerArgumentType.getInteger(context, "amount")
         if (balanceManager(target).removeBalance(target.uuid, amount)) {
             refreshShop(target)

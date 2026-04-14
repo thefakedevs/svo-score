@@ -1,0 +1,24 @@
+{
+  "block.score.svo_shop": "SVO Shop",
+  "item_group.score.svo_tab": "SVO Score",
+  "gui.score.shop.balance": "Balance: %s",
+  "gui.score.shop.price": "Price: %s",
+  "gui.score.shop.transaction.success": "Purchase successful!",
+  "gui.score.shop.transaction.not_enough_money": "Not enough money!",
+  "gui.score.shop.transaction.no_space": "No space in inventory!",
+  "gui.score.shop.transaction.permission_denied": "Permission denied!",
+
+  "message.score.frag_reward": "§aYou have received §6%s §afor your frag!",
+  "message.score.frag_finish_reward": "§aYou have received §6%s §afor finishing off an enemy!",
+  "message.score.assist_reward": "§aYou have received §6%s §afor assist!",
+  "message.score.teamkill_penalty": "§cYou have been penalized §6%s §cfor teamkilling! Friendly fire isn't excellent, friendly.",
+  "message.score.vehicle_frag_reward": "§aYou have received §6%s §afor destroying an enemy vehicle!",
+  "message.score.vehicle_teamkill_penalty": "§cYou have been penalized §6%s §cfor destroying a friendly vehicle! Friendly fire isn't excellent, friendly.",
+  "message.score.suicide": "§cSuicides are not very good, so you are penalized by §6%s§c.",
+  "message.score.start_bonus": "§aYou have received a starting bonus of §6%s §a! Good luck out there!",
+  "message.balance.info": "§eYour current balance: §6%s",
+  "message.pay.success": "You transferred %s to player %s. Your balance: %s",
+  "message.pay.recieve": "You received %s from %s. Your balance: %s",
+  "message.pay.not_enough_money": "You don't have enough funds to transfer. Your balance: %s",
+  "message.balance.added": "You recived %s. Your balance: %s"
+}
