@@ -1,6 +1,5 @@
 package ru.lavafrai.svogame.score.shop
 
-import com.mojang.logging.LogUtils
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerLevel
@@ -17,7 +16,6 @@ import kotlin.math.max
 
 object SvoShopSessionService {
     private const val PAGE_SIZE = 27
-    private val logger = LogUtils.getLogger()
 
     private data class Session(
         val playerId: UUID,
@@ -33,7 +31,6 @@ object SvoShopSessionService {
         val session = Session(player.uuid)
         sessions[player.uuid] = session
         session.version++
-        logger.info("SvoShop open session for {} ({})", player.scoreboardName, player.uuid)
         return createLoadingSnapshot(player, session)
     }
 
@@ -66,15 +63,7 @@ object SvoShopSessionService {
         }
 
         session.version++
-        val snapshot = createReadySnapshot(player, session)
-        logger.info(
-            "SvoShop refresh for {}: version={}, tabs={}, pageEntries={}",
-            player.scoreboardName,
-            snapshot.version,
-            snapshot.tabs.size,
-            summarizeEntries(snapshot)
-        )
-        return snapshot
+        return createReadySnapshot(player, session)
     }
 
     fun refreshIfOpen(player: ServerPlayer): SvoShopSnapshot? {
@@ -158,16 +147,5 @@ object SvoShopSessionService {
             hoverName = Component.translatable("gui.svoshop.shop.loading")
                 .withStyle(ChatFormatting.GRAY)
         }
-    }
-
-    private fun summarizeEntries(snapshot: SvoShopSnapshot): String {
-        return snapshot.pageEntries
-            .take(6)
-            .joinToString(prefix = "[", postfix = if (snapshot.pageEntries.size > 6) ", ...]" else "]") { entry ->
-                val itemId = entry.icon.item.toString()
-                val itemCount = entry.icon.count
-                val customCount = entry.countText ?: "-"
-                "$itemId x$itemCount badge=$customCount empty=${entry.icon.isEmpty}"
-            }
     }
 }

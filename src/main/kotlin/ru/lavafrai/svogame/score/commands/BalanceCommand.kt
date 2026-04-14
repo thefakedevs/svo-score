@@ -83,14 +83,28 @@ object BalanceCommand {
             val target = targets.first()
             val balance = balanceManager(target).getBalance(target.uuid)
             context.source.sendSuccess(
-                { Component.literal("${target.name.string}'s balance: $balance").withStyle(ChatFormatting.GREEN) },
+                {
+                    Component.translatable(
+                        "message.svoshop.balance.other.single",
+                        target.name,
+                        balance,
+                    ).withStyle(ChatFormatting.GREEN)
+                },
                 false
             )
         } else {
-            val lines = targets.joinToString("\n") { target ->
-                "  ${target.name.string}: ${balanceManager(target).getBalance(target.uuid)}"
+            val message = Component.translatable("message.svoshop.balance.other.multiple.header").withStyle(ChatFormatting.GREEN)
+            targets.forEach { target ->
+                message.append("\n")
+                message.append(
+                    Component.translatable(
+                        "message.svoshop.balance.other.multiple.entry",
+                        target.name,
+                        balanceManager(target).getBalance(target.uuid),
+                    ).withStyle(ChatFormatting.GREEN)
+                )
             }
-            context.source.sendSuccess({ Component.literal("Balances:\n$lines").withStyle(ChatFormatting.GREEN) }, false)
+            context.source.sendSuccess({ message }, false)
         }
         return 1
     }
@@ -98,10 +112,24 @@ object BalanceCommand {
     private fun addBalance(context: CommandContext<CommandSourceStack>): Int {
         val targets = EntityArgument.getPlayers(context, "target")
         val amount = IntegerArgumentType.getInteger(context, "amount")
-        balanceManager(target).addBalance(target.uuid, amount)
-        refreshShop(target)
+        targets.forEach { target ->
+            balanceManager(target).addBalance(target.uuid, amount)
+            refreshShop(target)
+        }
         context.source.sendSuccess(
-            { Component.literal("Added $amount to ${target.name.string}").withStyle(ChatFormatting.GREEN) },
+            {
+                val targetLabel = if (targets.size == 1) {
+                    targets.first().name
+                } else {
+                    Component.translatable("message.svoshop.balance.target.multiple", targets.size)
+                }
+                val key = if (targets.size == 1) {
+                    "message.svoshop.balance.add.single"
+                } else {
+                    "message.svoshop.balance.add.multiple"
+                }
+                Component.translatable(key, amount, targetLabel).withStyle(ChatFormatting.GREEN)
+            },
             true
         )
         return 1
@@ -110,24 +138,70 @@ object BalanceCommand {
     private fun removeBalance(context: CommandContext<CommandSourceStack>): Int {
         val targets = EntityArgument.getPlayers(context, "target")
         val amount = IntegerArgumentType.getInteger(context, "amount")
-        if (balanceManager(target).removeBalance(target.uuid, amount)) {
-            refreshShop(target)
+        val updatedTargets = mutableListOf<ServerPlayer>()
+        val failedTargets = mutableListOf<String>()
+
+        targets.forEach { target ->
+            if (balanceManager(target).removeBalance(target.uuid, amount)) {
+                refreshShop(target)
+                updatedTargets += target
+            } else {
+                failedTargets += target.name.string
+            }
+        }
+
+        if (updatedTargets.isNotEmpty()) {
             context.source.sendSuccess(
-                { Component.literal("Removed $amount from ${target.name.string}").withStyle(ChatFormatting.GREEN) },
+                {
+                    val targetLabel = if (updatedTargets.size == 1) {
+                        updatedTargets.first().name
+                    } else {
+                        Component.translatable("message.svoshop.balance.target.multiple", updatedTargets.size)
+                    }
+                    val key = if (updatedTargets.size == 1) {
+                        "message.svoshop.balance.remove.single"
+                    } else {
+                        "message.svoshop.balance.remove.multiple"
+                    }
+                    Component.translatable(key, amount, targetLabel).withStyle(ChatFormatting.GREEN)
+                },
                 true
             )
-        } else {
-            context.source.sendFailure(Component.literal("Player does not have enough money."))
+        }
+
+        if (failedTargets.isNotEmpty()) {
+            val failureTarget = if (failedTargets.size == 1) {
+                Component.literal(failedTargets.first())
+            } else {
+                Component.translatable("message.svoshop.balance.target.multiple", failedTargets.size)
+            }
+            context.source.sendFailure(
+                Component.translatable("message.svoshop.balance.remove.failed", amount, failureTarget)
+            )
         }
         return 1
     }
 
     private fun clearBalance(context: CommandContext<CommandSourceStack>): Int {
-        val target = EntityArgument.getPlayer(context, "target")
-        balanceManager(target).setBalance(target.uuid, 0)
-        refreshShop(target)
+        val targets = EntityArgument.getPlayers(context, "target")
+        targets.forEach { target ->
+            balanceManager(target).setBalance(target.uuid, 0)
+            refreshShop(target)
+        }
         context.source.sendSuccess(
-            { Component.literal("Cleared balance of ${target.name.string}").withStyle(ChatFormatting.GREEN) },
+            {
+                val targetLabel = if (targets.size == 1) {
+                    targets.first().name
+                } else {
+                    Component.translatable("message.svoshop.balance.target.multiple", targets.size)
+                }
+                val key = if (targets.size == 1) {
+                    "message.svoshop.balance.clear.single"
+                } else {
+                    "message.svoshop.balance.clear.multiple"
+                }
+                Component.translatable(key, targetLabel).withStyle(ChatFormatting.GREEN)
+            },
             true
         )
         return 1

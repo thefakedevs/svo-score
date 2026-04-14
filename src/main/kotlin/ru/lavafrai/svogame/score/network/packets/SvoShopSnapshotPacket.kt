@@ -1,6 +1,5 @@
 package ru.lavafrai.svogame.score.network.packets
 
-import com.mojang.logging.LogUtils
 import net.minecraft.client.Minecraft
 import net.minecraft.network.FriendlyByteBuf
 import net.minecraftforge.network.NetworkEvent
@@ -13,15 +12,7 @@ import java.util.function.Supplier
 
 class SvoShopSnapshotPacket(val snapshot: SvoShopSnapshot) {
     companion object {
-        private val logger = LogUtils.getLogger()
-
         fun encode(packet: SvoShopSnapshotPacket, buffer: FriendlyByteBuf) {
-            logger.info(
-                "Encoding SvoShop snapshot: version={}, loading={}, entries={}",
-                packet.snapshot.version,
-                packet.snapshot.loading,
-                summarizeEntries(packet.snapshot)
-            )
             buffer.writeBoolean(packet.snapshot.loading)
             buffer.writeLong(packet.snapshot.version)
             buffer.writeInt(packet.snapshot.selectedTab)
@@ -69,7 +60,7 @@ class SvoShopSnapshotPacket(val snapshot: SvoShopSnapshot) {
                     )
                 }
             }
-            val packet = SvoShopSnapshotPacket(
+            return SvoShopSnapshotPacket(
                 SvoShopSnapshot(
                     loading = loading,
                     version = version,
@@ -80,39 +71,15 @@ class SvoShopSnapshotPacket(val snapshot: SvoShopSnapshot) {
                     pageEntries = pageEntries,
                 )
             )
-            logger.info(
-                "Decoded SvoShop snapshot on client: version={}, loading={}, entries={}",
-                packet.snapshot.version,
-                packet.snapshot.loading,
-                summarizeEntries(packet.snapshot)
-            )
-            return packet
         }
 
         fun handle(packet: SvoShopSnapshotPacket, ctx: Supplier<NetworkEvent.Context>) {
             ctx.get().enqueueWork {
                 SvoShopClientState.latestSnapshot = packet.snapshot
-                logger.info(
-                    "Handling SvoShop snapshot on client: version={}, loading={}, entries={}",
-                    packet.snapshot.version,
-                    packet.snapshot.loading,
-                    summarizeEntries(packet.snapshot)
-                )
                 val menu = Minecraft.getInstance().player?.containerMenu as? SvoShopMenu ?: return@enqueueWork
                 menu.applySnapshot(packet.snapshot)
             }
             ctx.get().packetHandled = true
-        }
-
-        private fun summarizeEntries(snapshot: SvoShopSnapshot): String {
-            return snapshot.pageEntries
-                .take(6)
-                .joinToString(prefix = "[", postfix = if (snapshot.pageEntries.size > 6) ", ...]" else "]") { entry ->
-                    val itemId = entry.icon.item.toString()
-                    val itemCount = entry.icon.count
-                    val customCount = entry.countText ?: "-"
-                    "$itemId x$itemCount badge=$customCount empty=${entry.icon.isEmpty}"
-                }
         }
     }
 }

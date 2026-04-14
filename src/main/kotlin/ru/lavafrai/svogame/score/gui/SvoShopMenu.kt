@@ -1,6 +1,5 @@
 package ru.lavafrai.svogame.score.gui
 
-import com.mojang.logging.LogUtils
 import net.minecraft.network.FriendlyByteBuf
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.player.Inventory
@@ -29,7 +28,6 @@ class SvoShopMenu(
     val blockEntity: SvoShopBlockEntity,
     private val shopInventory: IItemHandler = ItemStackHandler(27),
 ) : AbstractContainerMenu(Registration.SVO_SHOP_MENU, containerId) {
-    private val logger = LogUtils.getLogger()
     private val levelAccess = ContainerLevelAccess.create(blockEntity.level!!, blockEntity.blockPos)
     val player: Player = inv.player
 
@@ -71,7 +69,7 @@ class SvoShopMenu(
         SvoShopClientState.latestSnapshot?.let(::applySnapshot)
 
         if (player is ServerPlayer) {
-            val serverPlayer = player as ServerPlayer
+            val serverPlayer = player
             sendSnapshot(SvoShopSessionService.open(serverPlayer))
             refreshFromServer(serverPlayer)
         }
@@ -80,27 +78,12 @@ class SvoShopMenu(
     fun currentSnapshot(): SvoShopSnapshot = snapshot
 
     fun applySnapshot(snapshot: SvoShopSnapshot) {
-        logger.info(
-            "Applying SvoShop snapshot in menu: version={}, loading={}, entries={}",
-            snapshot.version,
-            snapshot.loading,
-            snapshot.pageEntries.take(6).joinToString(prefix = "[", postfix = if (snapshot.pageEntries.size > 6) ", ...]" else "]") { entry ->
-                "${entry.icon.item} x${entry.icon.count} badge=${entry.countText ?: "-"} empty=${entry.icon.isEmpty}"
-            }
-        )
         this.snapshot = snapshot
         if (shopInventory is ItemStackHandler) {
             repeat(SHOP_SLOT_COUNT) { index ->
                 shopInventory.setStackInSlot(index, snapshot.pageEntries.getOrNull(index)?.icon?.copy() ?: ItemStack.EMPTY)
             }
         }
-        logger.info(
-            "Menu slot state after apply: {}",
-            (0 until SHOP_SLOT_COUNT).take(6).joinToString(prefix = "[", postfix = if (SHOP_SLOT_COUNT > 6) ", ...]" else "]") { index ->
-                val stack = if (shopInventory is ItemStackHandler) shopInventory.getStackInSlot(index) else ItemStack.EMPTY
-                "${stack.item} x${stack.count} empty=${stack.isEmpty}"
-            }
-        )
         broadcastChanges()
     }
 

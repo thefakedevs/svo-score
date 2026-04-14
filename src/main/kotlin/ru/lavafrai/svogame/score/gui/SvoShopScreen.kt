@@ -1,6 +1,5 @@
 package ru.lavafrai.svogame.score.gui
 
-import com.mojang.logging.LogUtils
 import com.mojang.blaze3d.systems.RenderSystem
 import net.minecraft.ChatFormatting
 import net.minecraft.client.gui.GuiGraphics
@@ -20,7 +19,6 @@ class SvoShopScreen(
     title: Component,
 ) : AbstractContainerScreen<SvoShopMenu>(menu, playerInventory, title) {
     private companion object {
-        private val logger = LogUtils.getLogger()
         const val TAB_WIDTH = 27
         const val TAB_HEIGHT = 28
         const val TAB_CLICK_HEIGHT = 32
@@ -289,13 +287,6 @@ class SvoShopScreen(
 
             val x = leftPos + 8 + (index % 9) * 18
             val y = topPos + 18 + (index / 9) * 18
-            logger.info(
-                "Fallback-rendering shop entry {}: item={} count={} badge={} emptySlot=true",
-                index,
-                entry.icon.item,
-                entry.icon.count,
-                entry.countText ?: "-"
-            )
             guiGraphics.pose().pushPose()
             guiGraphics.pose().translate(0.0f, 0.0f, 20.0f)
             guiGraphics.renderItem(entry.icon, x, y)
