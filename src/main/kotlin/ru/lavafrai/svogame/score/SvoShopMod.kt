@@ -9,33 +9,26 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent
 import ru.lavafrai.svogame.score.economy.ShopConfigManager
 import ru.lavafrai.svogame.score.gui.SvoShopScreen
-import ru.lavafrai.svogame.score.network.ScoreNetwork
+import ru.lavafrai.svogame.score.network.SvoShopNetwork
 import thedarkcolour.kotlinforforge.forge.MOD_BUS
 
-
-@Mod(SvoScoreMod.MODID)
-class SvoScoreMod {
+@Mod(SvoShopMod.MODID)
+class SvoShopMod {
     companion object {
-        const val MODID = "score"
-        private val LOGGER = LogUtils.getLogger()
-        private lateinit var instance: SvoScoreMod
+        const val MODID = "svoshop"
+        private val logger = LogUtils.getLogger()
     }
 
     init {
-        initializeMod()
-    }
-
-    fun initializeMod() {
-        instance = this
         Registration.register(MOD_BUS)
         MOD_BUS.addListener(this::commonSetup)
         MOD_BUS.addListener(this::clientSetup)
     }
 
     private fun commonSetup(event: FMLCommonSetupEvent) {
-        ScoreNetwork.register()
+        SvoShopNetwork.register()
         ShopConfigManager.load()
-        LOGGER.info("Score mod started.")
+        logger.info("SvoShop started")
     }
 
     private fun clientSetup(event: FMLClientSetupEvent) {

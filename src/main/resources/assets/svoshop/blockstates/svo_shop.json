@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "svoshop:block/svo_shop", "y": 0 },
+    "facing=east": { "model": "svoshop:block/svo_shop", "y": 90 },
+    "facing=south": { "model": "svoshop:block/svo_shop", "y": 180 },
+    "facing=west": { "model": "svoshop:block/svo_shop", "y": 270 }
+  }
+}

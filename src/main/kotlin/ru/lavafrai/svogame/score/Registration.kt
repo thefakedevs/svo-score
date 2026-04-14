@@ -19,30 +19,25 @@ import ru.lavafrai.svogame.score.gui.SvoShopMenu
 import thedarkcolour.kotlinforforge.forge.registerObject
 
 object Registration {
-    val BLOCKS: DeferredRegister<Block> = DeferredRegister.create(ForgeRegistries.BLOCKS, SvoScoreMod.MODID)
-    val ITEMS: DeferredRegister<Item> = DeferredRegister.create(ForgeRegistries.ITEMS, SvoScoreMod.MODID)
-    val BLOCK_ENTITIES: DeferredRegister<BlockEntityType<*>> = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, SvoScoreMod.MODID)
-    val MENUS: DeferredRegister<MenuType<*>> = DeferredRegister.create(ForgeRegistries.MENU_TYPES, SvoScoreMod.MODID)
-    val CREATIVE_MODE_TABS: DeferredRegister<CreativeModeTab> = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, SvoScoreMod.MODID)
+    val BLOCKS: DeferredRegister<Block> = DeferredRegister.create(ForgeRegistries.BLOCKS, SvoShopMod.MODID)
+    val ITEMS: DeferredRegister<Item> = DeferredRegister.create(ForgeRegistries.ITEMS, SvoShopMod.MODID)
+    val BLOCK_ENTITIES: DeferredRegister<BlockEntityType<*>> = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, SvoShopMod.MODID)
+    val MENUS: DeferredRegister<MenuType<*>> = DeferredRegister.create(ForgeRegistries.MENU_TYPES, SvoShopMod.MODID)
+    val CREATIVE_MODE_TABS: DeferredRegister<CreativeModeTab> = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, SvoShopMod.MODID)
 
     val SVO_SHOP_BLOCK by BLOCKS.registerObject("svo_shop") { SvoShopBlock() }
     val SVO_SHOP_ITEM by ITEMS.registerObject("svo_shop") { BlockItem(SVO_SHOP_BLOCK, Item.Properties()) }
-
     val SVO_SHOP_BE: BlockEntityType<SvoShopBlockEntity> by BLOCK_ENTITIES.registerObject("svo_shop") {
         BlockEntityType.Builder.of(::SvoShopBlockEntity, SVO_SHOP_BLOCK).build(null)
     }
-
     val SVO_SHOP_MENU: MenuType<SvoShopMenu> by MENUS.registerObject("svo_shop") {
         IForgeMenuType.create(::SvoShopMenu)
     }
-
     val SVO_TAB by CREATIVE_MODE_TABS.registerObject("svo_tab") {
         CreativeModeTab.builder()
-            .title(Component.literal("SVO Score"))
+            .title(Component.translatable("item_group.svoshop.svo_tab"))
             .icon { ItemStack(SVO_SHOP_ITEM) }
-            .displayItems { _, output ->
-                output.accept(SVO_SHOP_ITEM)
-            }
+            .displayItems { _, output -> output.accept(SVO_SHOP_ITEM) }
             .build()
     }
 
@@ -54,4 +49,3 @@ object Registration {
         CREATIVE_MODE_TABS.register(bus)
     }
 }
-

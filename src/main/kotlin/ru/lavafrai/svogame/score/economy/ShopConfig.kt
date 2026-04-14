@@ -1,37 +1,40 @@
 package ru.lavafrai.svogame.score.economy
 
 data class ShopConfig(
-    val tabs: List<ShopTabConfig> = listOf(),
-    val spawnPlatforms: List<SpawnPlatformConfig> = listOf()
+    val tabs: List<ShopTabConfig>? = listOf(),
+    val spawnPlatforms: List<SpawnPlatformConfig>? = listOf(),
 )
 
 data class ShopTabConfig(
     val id: String,
     val name: String,
     val icon: String,
-    val filters: List<String> = listOf(),
-    val products: List<ShopProductConfig>
+    val filters: List<String>? = listOf(),
+    val products: List<ShopProductConfig>? = listOf(),
 )
 
 data class ShopProductConfig(
-    val type: String,  // "item" или "entity"
-    
-    // Поля для типа "item"
+    val id: String? = null,
+    val type: String,
     val item: String? = null,
     val count: Int = 1,
-    
-    // Поля для типа "entity"
     val entityType: String? = null,
     val displayItem: String? = null,
     val displayCount: Int = 1,
-    val spawnCategories: List<String> = listOf(),
-    
-    // Общие поля
-    val price: Int,
-    val filters: List<String> = listOf(),
+    val spawnCategories: List<String>? = listOf(),
+    val price: Int = 0,
+    val filters: List<String>? = listOf(),
     val nbt: String? = null,
-    val lore: List<String> = listOf(),
-    val displayName: String? = null  // Отображаемое имя товара
+    val grantNbt: String? = null,
+    val displayNbt: String? = null,
+    val lore: List<String>? = listOf(),
+    val displayLore: List<String>? = listOf(),
+    val grantLore: List<String>? = listOf(),
+    val displayName: String? = null,
+    val grantDisplayName: String? = null,
+    val kitId: String? = null,
+    val showDisplayCount: Boolean = false,
+    val displayCountText: String? = null,
 )
 
 data class SpawnPlatformConfig(
@@ -42,5 +45,5 @@ data class SpawnPlatformConfig(
     val z: Double,
     val world: String,
     val checkRadius: Double = 3.0,
-    val yaw: Float = 0.0f
+    val yaw: Float = 0.0f,
 )

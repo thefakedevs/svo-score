@@ -1,0 +1,55 @@
+@file:Suppress("INFERRED_INVISIBLE_RETURN_TYPE_WARNING")
+
+package ru.lavafrai.svogame.score.network
+
+import net.minecraft.resources.ResourceLocation
+import net.minecraft.server.level.ServerPlayer
+import net.minecraftforge.network.NetworkRegistry
+import net.minecraftforge.network.PacketDistributor
+import net.minecraftforge.network.simple.SimpleChannel
+import ru.lavafrai.svogame.score.SvoShopMod
+import ru.lavafrai.svogame.score.network.packets.SvoShopActionPacket
+import ru.lavafrai.svogame.score.network.packets.SvoShopSnapshotPacket
+import ru.lavafrai.svogame.score.network.packets.SvoShopTransactionResultPacket
+
+object SvoShopNetwork {
+    private const val PROTOCOL_VERSION = "2"
+
+    val CHANNEL: SimpleChannel = NetworkRegistry.newSimpleChannel(
+        ResourceLocation(SvoShopMod.MODID, "main"),
+        { PROTOCOL_VERSION },
+        { it == PROTOCOL_VERSION },
+        { it == PROTOCOL_VERSION },
+    )
+
+    private var packetId = 0
+    private fun nextId(): Int = packetId++
+
+    fun register() {
+        CHANNEL.registerMessage(
+            nextId(),
+            SvoShopActionPacket::class.java,
+            SvoShopActionPacket::encode,
+            SvoShopActionPacket::decode,
+            SvoShopActionPacket::handle,
+        )
+        CHANNEL.registerMessage(
+            nextId(),
+            SvoShopSnapshotPacket::class.java,
+            SvoShopSnapshotPacket::encode,
+            SvoShopSnapshotPacket::decode,
+            SvoShopSnapshotPacket::handle,
+        )
+        CHANNEL.registerMessage(
+            nextId(),
+            SvoShopTransactionResultPacket::class.java,
+            SvoShopTransactionResultPacket::encode,
+            SvoShopTransactionResultPacket::decode,
+            SvoShopTransactionResultPacket::handle,
+        )
+    }
+
+    fun sendToPlayer(player: ServerPlayer, packet: Any) {
+        CHANNEL.send(PacketDistributor.PLAYER.with { player }, packet)
+    }
+}

@@ -6,11 +6,10 @@ import net.minecraft.ChatFormatting
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.Commands
 import net.minecraft.network.chat.Component
-import net.minecraft.server.level.ServerPlayer
-import net.minecraftforge.network.PacketDistributor
 import ru.lavafrai.svogame.score.economy.ShopConfigManager
-import ru.lavafrai.svogame.score.network.ScoreNetwork
-import ru.lavafrai.svogame.score.network.packets.ShopContentPacket
+import ru.lavafrai.svogame.score.network.SvoShopNetwork
+import ru.lavafrai.svogame.score.network.packets.SvoShopSnapshotPacket
+import ru.lavafrai.svogame.score.shop.SvoShopSessionService
 
 object ReloadShopCommand {
     fun register(dispatcher: CommandDispatcher<CommandSourceStack>) {
@@ -25,39 +24,22 @@ object ReloadShopCommand {
     }
 
     private fun reloadConfig(context: CommandContext<CommandSourceStack>): Int {
-        val source = context.source
-        
-        // Перезагружаем конфиг
         val error = ShopConfigManager.reload()
-        
         if (error != null) {
-            // Произошла ошибка - выводим в чат и продолжаем работу со старым конфигом
-            source.sendFailure(
-                Component.literal("Failed to reload shop config: $error")
-                    .withStyle(ChatFormatting.RED)
-            )
-            source.sendSuccess(
-                { Component.literal("Continuing with old configuration").withStyle(ChatFormatting.YELLOW) },
-                false
+            context.source.sendFailure(
+                Component.literal("Failed to reload SvoShop config: $error").withStyle(ChatFormatting.RED)
             )
             return 0
         }
-        
-        // Успешно перезагрузили - отправляем обновленный конфиг всем игрокам
-        val server = source.server
-        
-        server.playerList.players.forEach { player ->
-            ScoreNetwork.CHANNEL.send(
-                PacketDistributor.PLAYER.with { player },
-                ShopContentPacket(ShopConfigManager.getFilteredTabs(player))
-            )
+
+        SvoShopSessionService.refreshAll(context.source.server.playerList.players).forEach { (player, snapshot) ->
+            SvoShopNetwork.sendToPlayer(player, SvoShopSnapshotPacket(snapshot))
         }
-        
-        source.sendSuccess(
-            { Component.literal("Shop configuration reloaded successfully!").withStyle(ChatFormatting.GREEN) },
+
+        context.source.sendSuccess(
+            { Component.literal("SvoShop configuration reloaded successfully").withStyle(ChatFormatting.GREEN) },
             true
         )
-        
         return 1
     }
 }
