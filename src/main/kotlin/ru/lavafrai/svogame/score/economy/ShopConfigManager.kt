@@ -237,6 +237,7 @@ object ShopConfigManager {
             "item" -> parseItemProduct(productId, config)
             "entity" -> parseEntityProduct(productId, config)
             "kit" -> parseKitProduct(productId, config)
+            "s3kit" -> parseS3KitProduct(productId, config)
             else -> error("Unknown shop product type: ${config.type}")
         }
     }
@@ -334,6 +335,34 @@ object ShopConfigManager {
                 countText = resolveDisplayCountText(config, normalizedCount(config.displayCount)),
             ),
             kitId = kitId,
+            filters = config.filters.orEmpty(),
+        )
+    }
+
+    private fun parseS3KitProduct(productId: String, config: ShopProductConfig): ShopProduct.S3KitProduct? {
+        val kitId = config.kitId ?: error("S3 kit product must define kitId")
+
+        val displayItem = itemById(config.displayItem ?: "minecraft:chest") ?: Items.CHEST
+        val displayStack = ItemStack(displayItem, normalizedCount(config.displayCount))
+        applyOptionalNbt(displayStack, resolveDisplayNbt(config))
+        applyPresentation(
+            stack = displayStack,
+            displayName = config.displayName ?: kitId,
+            lore = effectiveDisplayLore(config),
+        )
+        injectPriceLore(displayStack, config.price)
+
+        return ShopProduct.S3KitProduct(
+            id = productId,
+            display = ShopProductDisplay(
+                icon = displayStack,
+                title = displayStack.hoverName.copy(),
+                description = effectiveDisplayLore(config).map { Component.literal(it) },
+                price = config.price,
+                countText = resolveDisplayCountText(config, normalizedCount(config.displayCount)),
+            ),
+            kitId = kitId,
+            price = config.price,
             filters = config.filters.orEmpty(),
         )
     }

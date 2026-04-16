@@ -42,6 +42,16 @@ sealed class ShopProduct {
     ) : ShopProduct() {
         override fun action(): ShopProductAction = ShopProductAction.ClaimKit(kitId)
     }
+
+    data class S3KitProduct(
+        override val id: String,
+        override val display: ShopProductDisplay,
+        val kitId: String,
+        val price: Int,
+        override val filters: List<String>,
+    ) : ShopProduct() {
+        override fun action(): ShopProductAction = ShopProductAction.Purchase(price)
+    }
 }
 
 data class ShopProductDisplay(

@@ -19,6 +19,7 @@ import net.minecraftforge.registries.ForgeRegistries
 import ru.lavafrai.svogame.score.economy.ShopConfigManager
 import ru.lavafrai.svogame.score.economy.ShopProduct
 import ru.lavafrai.svogame.score.economy.ShopProductConfig
+import ru.lavafrai.svogame.score.shop.S3KitStorageService
 
 object SvoCommand {
     private val gson = GsonBuilder().setPrettyPrinting().create()
@@ -35,9 +36,33 @@ object SvoCommand {
         SharedSuggestionProvider.suggest(categories, builder)
     }
 
+    private val s3KitSuggestions = SuggestionProvider<CommandSourceStack> { _, builder ->
+        SharedSuggestionProvider.suggest(S3KitStorageService.listKitIds(), builder)
+    }
+
     fun register(dispatcher: CommandDispatcher<CommandSourceStack>) {
         dispatcher.register(
             Commands.literal("svoshop")
+                .then(
+                    Commands.literal("s3kit")
+                        .requires { it.hasPermission(2) }
+                        .then(
+                            Commands.literal("load")
+                                .then(
+                                    Commands.argument("id", StringArgumentType.word())
+                                        .suggests(s3KitSuggestions)
+                                        .executes(::loadS3Kit)
+                                )
+                        )
+                        .then(
+                            Commands.literal("export")
+                                .then(
+                                    Commands.argument("id", StringArgumentType.word())
+                                        .suggests(s3KitSuggestions)
+                                        .executes(::exportS3Kit)
+                                )
+                        )
+                )
                 .then(
                     Commands.literal("export")
                         .requires { it.hasPermission(2) }
@@ -63,6 +88,52 @@ object SvoCommand {
                         .executes(::showRotation)
                 )
         )
+    }
+
+    private fun loadS3Kit(context: CommandContext<CommandSourceStack>): Int {
+        val player = context.source.playerOrException
+        val id = StringArgumentType.getString(context, "id")
+        if (!S3KitStorageService.isEnabled()) {
+            context.source.sendFailure(Component.literal("S3 kit storage is disabled"))
+            return 0
+        }
+
+        val result = S3KitStorageService.loadKitIntoPlayer(player, id)
+        if (result.isFailure) {
+            context.source.sendFailure(Component.literal(result.exceptionOrNull()?.message ?: "Failed to load S3 kit"))
+            return 0
+        }
+
+        val summary = result.getOrThrow()
+        val message = if (summary.droppedItems > 0) {
+            "Loaded S3 kit '$id': delivered ${summary.deliveredItems} items, dropped ${summary.droppedItems} nearby."
+        } else {
+            "Loaded S3 kit '$id': delivered ${summary.deliveredItems} items."
+        }
+        context.source.sendSuccess({ Component.literal(message).withStyle(ChatFormatting.GREEN) }, true)
+        return 1
+    }
+
+    private fun exportS3Kit(context: CommandContext<CommandSourceStack>): Int {
+        val player = context.source.playerOrException
+        val id = StringArgumentType.getString(context, "id")
+        if (!S3KitStorageService.isEnabled()) {
+            context.source.sendFailure(Component.literal("S3 kit storage is disabled"))
+            return 0
+        }
+
+        val result = S3KitStorageService.exportPlayerKit(player, id)
+        if (result.isFailure) {
+            context.source.sendFailure(Component.literal(result.exceptionOrNull()?.message ?: "Failed to export S3 kit"))
+            return 0
+        }
+
+        val summary = result.getOrThrow()
+        context.source.sendSuccess(
+            { Component.literal("Exported S3 kit '$id' with ${summary.itemCount} entries").withStyle(ChatFormatting.GREEN) },
+            true
+        )
+        return 1
     }
 
     private fun exportItem(context: CommandContext<CommandSourceStack>): Int {

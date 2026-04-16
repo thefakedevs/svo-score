@@ -9,6 +9,7 @@ import net.minecraft.network.chat.Component
 import ru.lavafrai.svogame.score.economy.ShopConfigManager
 import ru.lavafrai.svogame.score.network.SvoShopNetwork
 import ru.lavafrai.svogame.score.network.packets.SvoShopSnapshotPacket
+import ru.lavafrai.svogame.score.shop.S3KitStorageService
 import ru.lavafrai.svogame.score.shop.SvoShopSessionService
 
 object ReloadShopCommand {
@@ -24,6 +25,7 @@ object ReloadShopCommand {
     }
 
     private fun reloadConfig(context: CommandContext<CommandSourceStack>): Int {
+        S3KitStorageService.initialize()
         val error = ShopConfigManager.reload()
         if (error != null) {
             context.source.sendFailure(
