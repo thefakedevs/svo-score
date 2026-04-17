@@ -34,7 +34,7 @@ object ReloadShopCommand {
             return 0
         }
 
-        SvoShopSessionService.refreshAll(context.source.server.playerList.players).forEach { (player, snapshot) ->
+        SvoShopSessionService.refreshAllAsync(context.source.server.playerList.players) { player, snapshot ->
             SvoShopNetwork.sendToPlayer(player, SvoShopSnapshotPacket(snapshot))
         }
 

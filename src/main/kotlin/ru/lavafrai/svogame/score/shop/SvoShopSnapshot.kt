@@ -2,6 +2,7 @@ package ru.lavafrai.svogame.score.shop
 
 import net.minecraft.network.chat.Component
 import net.minecraft.world.item.ItemStack
+import ru.lavafrai.svogame.score.economy.ShopTabPlacement
 
 data class SvoShopSnapshot(
     val loading: Boolean,
@@ -18,6 +19,7 @@ data class SvoShopTabSnapshot(
     val name: Component,
     val icon: ItemStack,
     val totalEntries: Int,
+    val placement: ShopTabPlacement = ShopTabPlacement.TOP,
 )
 
 data class SvoShopEntrySnapshot(

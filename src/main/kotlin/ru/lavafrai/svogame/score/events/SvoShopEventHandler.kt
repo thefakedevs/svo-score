@@ -171,7 +171,10 @@ object SvoShopEventHandler {
     }
 
     private fun refreshShop(player: ServerPlayer) {
-        SvoShopSessionService.refreshIfOpen(player)?.let { snapshot ->
+        if (!SvoShopSessionService.hasOpenSession(player.uuid)) {
+            return
+        }
+        SvoShopSessionService.refreshAsync(player) { snapshot ->
             SvoShopNetwork.sendToPlayer(player, SvoShopSnapshotPacket(snapshot))
         }
     }

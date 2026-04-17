@@ -37,6 +37,46 @@ object SvoShopCommonConfig {
         builder.pop()
     }
 
+    private val backendSection = builder
+        .comment("Backend-backed player inventory integration settings")
+        .push("backend")
+
+    val backendBaseUrl: ForgeConfigSpec.ConfigValue<String> = backendSection
+        .comment("Backend base URL, for example https://auth.svocraft.xyz")
+        .define("baseUrl", "")
+
+    val backendToken: ForgeConfigSpec.ConfigValue<String> = backendSection
+        .comment("Backend bearer token used for admin inventory requests")
+        .define("token", "")
+
+    val backendUserIdSource: ForgeConfigSpec.ConfigValue<String> = backendSection
+        .comment("Player identifier passed as {user_id}: uuid or name")
+        .define("userIdSource", "uuid")
+
+    val backendRefreshIntervalSeconds: ForgeConfigSpec.IntValue = backendSection
+        .comment("How often open shop sessions are refreshed while backend integration is enabled")
+        .defineInRange("refreshIntervalSeconds", 20, 1, 3600)
+
+    val backendAssetRefreshIntervalSeconds: ForgeConfigSpec.IntValue = backendSection
+        .comment("How often backend asset definitions cache is refreshed")
+        .defineInRange("assetRefreshIntervalSeconds", 300, 10, 86400)
+
+    val backendKitsTabName: ForgeConfigSpec.ConfigValue<String> = backendSection
+        .comment("Shop tab title for backend-provided S3 kits")
+        .define("kitsTabName", "Kits")
+
+    val backendKitsTabIcon: ForgeConfigSpec.ConfigValue<String> = backendSection
+        .comment("Shop tab icon item id for backend-provided S3 kits")
+        .define("kitsTabIcon", "minecraft:ender_chest")
+
+    val backendKitsDisplayItem: ForgeConfigSpec.ConfigValue<String> = backendSection
+        .comment("Default displayed item id for backend-provided S3 kits")
+        .define("kitsDisplayItem", "minecraft:chest")
+
+    init {
+        builder.pop()
+    }
+
     val SPEC: ForgeConfigSpec = builder.build()
 
     fun snapshot(): S3Settings {
@@ -47,6 +87,19 @@ object SvoShopCommonConfig {
             region = region.get().trim(),
             accessKey = accessKey.get().trim(),
             secretKey = secretKey.get().trim(),
+        )
+    }
+
+    fun backendSnapshot(): BackendSettings {
+        return BackendSettings(
+            baseUrl = backendBaseUrl.get().trim().trimEnd('/'),
+            token = backendToken.get().trim(),
+            userIdSource = backendUserIdSource.get().trim().lowercase(),
+            refreshIntervalSeconds = backendRefreshIntervalSeconds.get(),
+            assetRefreshIntervalSeconds = backendAssetRefreshIntervalSeconds.get(),
+            kitsTabName = backendKitsTabName.get().trim().ifBlank { "Kits" },
+            kitsTabIcon = backendKitsTabIcon.get().trim().ifBlank { "minecraft:ender_chest" },
+            kitsDisplayItem = backendKitsDisplayItem.get().trim().ifBlank { "minecraft:chest" },
         )
     }
 }
@@ -65,5 +118,20 @@ data class S3Settings(
             region.isNotBlank() &&
             accessKey.isNotBlank() &&
             secretKey.isNotBlank()
+    }
+}
+
+data class BackendSettings(
+    val baseUrl: String,
+    val token: String,
+    val userIdSource: String,
+    val refreshIntervalSeconds: Int,
+    val assetRefreshIntervalSeconds: Int,
+    val kitsTabName: String,
+    val kitsTabIcon: String,
+    val kitsDisplayItem: String,
+) {
+    fun isEnabled(): Boolean {
+        return baseUrl.isNotBlank() && token.isNotBlank()
     }
 }

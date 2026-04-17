@@ -14,6 +14,7 @@ import ru.lavafrai.svogame.score.config.SvoShopCommonConfig
 import ru.lavafrai.svogame.score.economy.ShopConfigManager
 import ru.lavafrai.svogame.score.gui.SvoShopScreen
 import ru.lavafrai.svogame.score.network.SvoShopNetwork
+import ru.lavafrai.svogame.score.shop.BackendKitCatalogProvider
 import ru.lavafrai.svogame.score.shop.S3KitStorageService
 import thedarkcolour.kotlinforforge.forge.MOD_BUS
 
@@ -36,6 +37,7 @@ class SvoShopMod {
     private fun commonSetup(event: FMLCommonSetupEvent) {
         event.enqueueWork {
             SvoShopNetwork.register()
+            ShopConfigManager.registerProvider(BackendKitCatalogProvider)
             ShopConfigManager.load()
             logger.info("SvoShop started")
         }

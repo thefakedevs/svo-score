@@ -90,6 +90,7 @@ class SvoShopMenu(
     fun handleViewAction(tabIndex: Int, pageIndex: Int) {
         val serverPlayer = player as? ServerPlayer ?: return
         sendSnapshot(SvoShopSessionService.updateView(serverPlayer, tabIndex, pageIndex))
+        refreshFromServer(serverPlayer)
     }
 
     override fun clicked(slotId: Int, button: Int, clickType: ClickType, clickPlayer: Player) {
@@ -97,9 +98,10 @@ class SvoShopMenu(
             val serverPlayer = clickPlayer as? ServerPlayer ?: return
             val slotIndex = slotId - SHOP_FIRST_SLOT_INDEX
             val product = SvoShopSessionService.getProductForSlot(serverPlayer, slotIndex) ?: return
-            val result = ShopTransactionService.processTransaction(serverPlayer, product, serverPlayer.serverLevel())
-            SvoShopNetwork.sendToPlayer(serverPlayer, SvoShopTransactionResultPacket(result))
-            refreshFromServer(serverPlayer)
+            ShopTransactionService.processTransactionAsync(serverPlayer, product, serverPlayer.serverLevel()) { result ->
+                SvoShopNetwork.sendToPlayer(serverPlayer, SvoShopTransactionResultPacket(result))
+                refreshFromServer(serverPlayer)
+            }
             return
         }
 
@@ -123,7 +125,7 @@ class SvoShopMenu(
     }
 
     private fun refreshFromServer(player: ServerPlayer) {
-        sendSnapshot(SvoShopSessionService.refresh(player))
+        SvoShopSessionService.refreshAsync(player, ::sendSnapshot)
     }
 
     private fun sendSnapshot(snapshot: SvoShopSnapshot) {

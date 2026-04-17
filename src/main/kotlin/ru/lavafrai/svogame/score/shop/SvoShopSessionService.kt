@@ -13,9 +13,15 @@ import ru.lavafrai.svogame.score.economy.ShopTab
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.max
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 object SvoShopSessionService {
     private const val PAGE_SIZE = 27
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private data class Session(
         val playerId: UUID,
@@ -31,7 +37,7 @@ object SvoShopSessionService {
         val session = Session(player.uuid)
         sessions[player.uuid] = session
         session.version++
-        return createLoadingSnapshot(player, session)
+        return createLoadingSnapshot(player, session, keepTabs = false)
     }
 
     fun close(playerId: UUID) {
@@ -44,13 +50,35 @@ object SvoShopSessionService {
         val session = sessions[player.uuid] ?: Session(player.uuid).also { sessions[player.uuid] = it }
         session.selectedTab = tabIndex
         session.selectedPage = pageIndex
-        return refresh(player)
+        session.version++
+        return createLoadingSnapshot(player, session, keepTabs = true)
     }
 
     fun refresh(player: ServerPlayer): SvoShopSnapshot {
-        val session = sessions[player.uuid] ?: Session(player.uuid).also { sessions[player.uuid] = it }
-        session.tabs = ShopConfigManager.getTabs(player)
+        return runBlocking {
+            refreshSuspending(player)
+        }
+    }
 
+    fun refreshAsync(player: ServerPlayer, onReady: (SvoShopSnapshot) -> Unit) {
+        scope.launch {
+            val tabs = ShopConfigManager.getTabs(player)
+            player.server.execute {
+                val session = sessions[player.uuid] ?: return@execute
+                val snapshot = applyTabsAndCreateSnapshot(player, session, tabs)
+                onReady(snapshot)
+            }
+        }
+    }
+
+    suspend fun refreshSuspending(player: ServerPlayer): SvoShopSnapshot {
+        val session = sessions[player.uuid] ?: Session(player.uuid).also { sessions[player.uuid] = it }
+        val tabs = ShopConfigManager.getTabs(player)
+        return applyTabsAndCreateSnapshot(player, session, tabs)
+    }
+
+    private fun applyTabsAndCreateSnapshot(player: ServerPlayer, session: Session, tabs: List<ShopTab>): SvoShopSnapshot {
+        session.tabs = tabs
         if (session.selectedTab !in session.tabs.indices) {
             session.selectedTab = 0
             session.selectedPage = 0
@@ -79,6 +107,14 @@ object SvoShopSessionService {
         }
     }
 
+    fun refreshAllAsync(players: Iterable<ServerPlayer>, onReady: (ServerPlayer, SvoShopSnapshot) -> Unit) {
+        players.forEach { player ->
+            if (hasOpenSession(player.uuid)) {
+                refreshAsync(player) { snapshot -> onReady(player, snapshot) }
+            }
+        }
+    }
+
     fun getProductForSlot(player: ServerPlayer, slotIndex: Int): ShopProduct? {
         val session = sessions[player.uuid] ?: return null
         val tab = session.tabs.getOrNull(session.selectedTab) ?: return null
@@ -86,15 +122,28 @@ object SvoShopSessionService {
         return tab.products.getOrNull(productIndex)
     }
 
-    private fun createLoadingSnapshot(player: ServerPlayer, session: Session): SvoShopSnapshot {
+    private fun createLoadingSnapshot(player: ServerPlayer, session: Session, keepTabs: Boolean): SvoShopSnapshot {
         val filler = buildLoadingFiller()
+        val tabs = if (keepTabs) {
+            session.tabs.map { tab ->
+                SvoShopTabSnapshot(
+                    id = tab.id,
+                    name = tab.name,
+                    icon = tab.icon.copy(),
+                    totalEntries = tab.products.size,
+                    placement = tab.placement,
+                )
+            }
+        } else {
+            emptyList()
+        }
         return SvoShopSnapshot(
             loading = true,
             version = session.version,
             selectedTab = session.selectedTab,
             selectedPage = session.selectedPage,
             balance = currentBalance(player),
-            tabs = emptyList(),
+            tabs = tabs,
             pageEntries = List(PAGE_SIZE) { SvoShopEntrySnapshot(filler.copy()) },
         )
     }
@@ -106,6 +155,7 @@ object SvoShopSessionService {
                 name = tab.name,
                 icon = tab.icon.copy(),
                 totalEntries = tab.products.size,
+                placement = tab.placement,
             )
         }
 

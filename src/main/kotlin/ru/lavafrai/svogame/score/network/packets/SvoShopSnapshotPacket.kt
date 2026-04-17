@@ -5,6 +5,7 @@ import net.minecraft.network.FriendlyByteBuf
 import net.minecraftforge.network.NetworkEvent
 import ru.lavafrai.svogame.score.gui.SvoShopClientState
 import ru.lavafrai.svogame.score.gui.SvoShopMenu
+import ru.lavafrai.svogame.score.economy.ShopTabPlacement
 import ru.lavafrai.svogame.score.shop.SvoShopEntrySnapshot
 import ru.lavafrai.svogame.score.shop.SvoShopSnapshot
 import ru.lavafrai.svogame.score.shop.SvoShopTabSnapshot
@@ -24,6 +25,7 @@ class SvoShopSnapshotPacket(val snapshot: SvoShopSnapshot) {
                 buffer.writeComponent(tab.name)
                 buffer.writeItem(tab.icon)
                 buffer.writeInt(tab.totalEntries)
+                buffer.writeEnum(tab.placement)
             }
             buffer.writeInt(packet.snapshot.pageEntries.size)
             packet.snapshot.pageEntries.forEach { entry ->
@@ -46,6 +48,7 @@ class SvoShopSnapshotPacket(val snapshot: SvoShopSnapshot) {
                             name = buffer.readComponent(),
                             icon = buffer.readItem(),
                             totalEntries = buffer.readInt(),
+                            placement = buffer.readEnum(ShopTabPlacement::class.java),
                         )
                     )
                 }

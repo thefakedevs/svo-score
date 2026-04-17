@@ -9,6 +9,7 @@ data class ShopTabConfig(
     val id: String,
     val name: String,
     val icon: String,
+    val placement: String? = null,
     val filters: List<String>? = listOf(),
     val products: List<ShopProductConfig>? = listOf(),
 )

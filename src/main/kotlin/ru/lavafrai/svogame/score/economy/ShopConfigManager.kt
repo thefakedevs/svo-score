@@ -17,6 +17,7 @@ import net.minecraftforge.fml.loading.FMLPaths
 import net.minecraftforge.registries.ForgeRegistries
 import org.slf4j.LoggerFactory
 import ru.lavafrai.svogame.score.misc.SvoShopFormatter
+import ru.lavafrai.svogame.score.shop.BackendInventoryService
 import ru.lavafrai.svogame.score.shop.NoopSvoShopKitGateway
 import ru.lavafrai.svogame.score.shop.SvoShopCatalogProvider
 import ru.lavafrai.svogame.score.shop.SvoShopKitGateway
@@ -46,9 +47,13 @@ object ShopConfigManager {
         return if (configuredTabs.isNotEmpty()) configuredTabs else fallbackProvider.rawTabs()
     }
 
-    fun getTabs(player: ServerPlayer): List<ShopTab> {
+    suspend fun getTabs(player: ServerPlayer): List<ShopTab> {
         val providedTabs = providers.flatMap { it.getTabs(player) }
-        val sourceTabs = if (providedTabs.isNotEmpty()) providedTabs else fallbackProvider.getTabs(player)
+        val sourceTabs = if (providedTabs.isNotEmpty() || !shouldUseFallbackProvider()) {
+            providedTabs
+        } else {
+            fallbackProvider.getTabs(player)
+        }
         return sourceTabs
             .filter { tab -> checkFilters(player, tab.filters) }
             .mapNotNull { tab ->
@@ -57,6 +62,10 @@ object ShopConfigManager {
                 }
                 if (visibleProducts.isEmpty()) null else tab.copy(products = visibleProducts)
             }
+    }
+
+    private fun shouldUseFallbackProvider(): Boolean {
+        return fileProvider.rawTabs().isEmpty() && !BackendInventoryService.isEnabled()
     }
 
     fun load() {
@@ -94,6 +103,7 @@ object ShopConfigManager {
     private fun isVisibleForPlayer(player: ServerPlayer, product: ShopProduct): Boolean {
         return when (product) {
             is ShopProduct.KitProduct -> kitGateway.hasKit(player, product.kitId)
+            is ShopProduct.BackendKitProduct -> product.remainingAmount > 0
             else -> true
         }
     }
@@ -101,7 +111,7 @@ object ShopConfigManager {
     private object FileCatalogProvider : SvoShopCatalogProvider {
         private var cachedTabs: List<ShopTab> = emptyList()
 
-        override fun getTabs(player: ServerPlayer): List<ShopTab> = cachedTabs
+        override suspend fun getTabs(player: ServerPlayer): List<ShopTab> = cachedTabs
 
         fun rawTabs(): List<ShopTab> = cachedTabs
 
@@ -215,7 +225,7 @@ object ShopConfigManager {
             )
         }
 
-        override fun getTabs(player: ServerPlayer): List<ShopTab> = tabs
+        override suspend fun getTabs(player: ServerPlayer): List<ShopTab> = tabs
 
         fun rawTabs(): List<ShopTab> = tabs
     }
@@ -228,7 +238,15 @@ object ShopConfigManager {
             name = Component.literal(config.name),
             filters = config.filters.orEmpty(),
             products = config.products.orEmpty().mapNotNull { parseProduct(config.id, it) },
+            placement = parseTabPlacement(config.placement),
         )
+    }
+
+    private fun parseTabPlacement(raw: String?): ShopTabPlacement {
+        return when (raw?.trim()?.lowercase()) {
+            "right", "side" -> ShopTabPlacement.RIGHT
+            else -> ShopTabPlacement.TOP
+        }
     }
 
     private fun parseProduct(tabId: String, config: ShopProductConfig): ShopProduct? {

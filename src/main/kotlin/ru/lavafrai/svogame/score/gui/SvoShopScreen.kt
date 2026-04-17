@@ -8,6 +8,7 @@ import net.minecraft.client.renderer.GameRenderer
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.entity.player.Inventory
+import ru.lavafrai.svogame.score.economy.ShopTabPlacement
 import ru.lavafrai.svogame.score.misc.SvoShopFormatter
 import ru.lavafrai.svogame.score.network.SvoShopNetwork
 import ru.lavafrai.svogame.score.network.packets.SvoShopActionPacket
@@ -27,6 +28,8 @@ class SvoShopScreen(
         const val TAB_ICON_Y = 8
         const val TAB_TEX_WIDTH = 26
         const val TAB_TEX_HEIGHT = 31
+        const val RIGHT_TAB_OFFSET_X = 4
+        const val RIGHT_TAB_SPACING = 3
         const val PAGINATION_LABEL_Y = 73
         const val PAGINATION_MARGIN = 6
         const val PAGINATION_BUTTON_WIDTH = 8
@@ -132,12 +135,9 @@ class SvoShopScreen(
     }
 
     private fun renderTabTooltips(guiGraphics: GuiGraphics, mouseX: Int, mouseY: Int) {
-        val tabs = menu.currentSnapshot().tabs
-        val tabY = topPos - TAB_OFFSET_Y
-
-        tabs.forEachIndexed { index, tab ->
-            val tabX = leftPos + index * TAB_WIDTH
-            if (mouseX in tabX..(tabX + TAB_WIDTH) && mouseY in tabY..(tabY + TAB_HEIGHT)) {
+        menu.currentSnapshot().tabs.forEachIndexed { index, tab ->
+            val bounds = tabBounds(index) ?: return@forEachIndexed
+            if (mouseX in bounds.x..(bounds.x + bounds.width) && mouseY in bounds.y..(bounds.y + bounds.height)) {
                 guiGraphics.renderTooltip(font, tab.name, mouseX, mouseY)
             }
         }
@@ -145,17 +145,82 @@ class SvoShopScreen(
 
     private fun renderTabs(guiGraphics: GuiGraphics, selected: Boolean) {
         val snapshot = menu.currentSnapshot()
-        val tabY = topPos - TAB_OFFSET_Y + 1
+        val topTabY = topPos - TAB_OFFSET_Y + 1
 
+        var topIndex = 0
+        var rightIndex = 0
         snapshot.tabs.forEachIndexed { index, tab ->
             val isSelected = index == snapshot.selectedTab
             if (isSelected != selected) {
+                if (tab.placement == ShopTabPlacement.RIGHT) rightIndex++ else topIndex++
                 return@forEachIndexed
             }
 
-            val tabX = leftPos + index * TAB_WIDTH
-            guiGraphics.blit(creativeTabsTexture, tabX, tabY, 0, if (isSelected) 32 else 0, TAB_TEX_WIDTH, TAB_TEX_HEIGHT)
+            val tabX: Int
+            val tabY: Int
+            if (tab.placement == ShopTabPlacement.RIGHT) {
+                tabX = leftPos + imageWidth + RIGHT_TAB_OFFSET_X
+                tabY = topPos + 4 + rightIndex * (TAB_HEIGHT + RIGHT_TAB_SPACING)
+                rightIndex++
+            } else {
+                tabX = leftPos + topIndex * TAB_WIDTH
+                tabY = topTabY
+                topIndex++
+            }
+            /*
+            guiGraphics.blit(
+                creativeTabsTexture,
+                tabX,
+                tabY,
+                0,
+                if (isSelected) 32 else 0,
+                TAB_TEX_WIDTH,
+                TAB_TEX_HEIGHT
+            )
             guiGraphics.renderItem(tab.icon, tabX + TAB_ICON_X, tabY + TAB_ICON_Y)
+            */
+            if (tab.placement == ShopTabPlacement.RIGHT) {
+                guiGraphics.pose().pushPose()
+
+                guiGraphics.pose().translate(
+                    tabX + TAB_TEX_HEIGHT / 2f - 8.5f,
+                    tabY + TAB_TEX_WIDTH / 2f - 4,
+                    0f
+                )
+                guiGraphics.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(-90f))
+                guiGraphics.pose().scale(-1f, 1f, 1f)
+                RenderSystem.disableCull()
+
+                guiGraphics.blit(
+                    creativeTabsTexture,
+                    -TAB_TEX_WIDTH / 2,
+                    -TAB_TEX_HEIGHT / 2,
+                    0,
+                    if (isSelected) 96 else 64,
+                    TAB_TEX_WIDTH,
+                    TAB_TEX_HEIGHT
+                )
+
+                RenderSystem.enableCull()
+                guiGraphics.pose().popPose()
+
+                guiGraphics.renderItem(
+                    tab.icon,
+                    if (isSelected) tabX + TAB_ICON_X - 3 else tabX + TAB_ICON_X - 6,
+                    tabY + TAB_ICON_Y - 7
+                )
+            } else {
+                guiGraphics.blit(
+                    creativeTabsTexture,
+                    tabX,
+                    tabY,
+                    0,
+                    if (isSelected) 32 else 0,
+                    TAB_TEX_WIDTH,
+                    TAB_TEX_HEIGHT
+                )
+                guiGraphics.renderItem(tab.icon, tabX + TAB_ICON_X, tabY + TAB_ICON_Y)
+            }
         }
     }
 
@@ -189,11 +254,10 @@ class SvoShopScreen(
 
     private fun handleTabClick(mouseX: Double, mouseY: Double): Boolean {
         val snapshot = menu.currentSnapshot()
-        val tabY = topPos - TAB_OFFSET_Y
 
         snapshot.tabs.forEachIndexed { index, _ ->
-            val tabX = leftPos + index * TAB_WIDTH
-            if (mouseX >= tabX && mouseX <= tabX + TAB_WIDTH && mouseY >= tabY && mouseY <= tabY + TAB_CLICK_HEIGHT) {
+            val bounds = tabBounds(index) ?: return@forEachIndexed
+            if (mouseX >= bounds.x && mouseX <= bounds.x + bounds.width && mouseY >= bounds.y && mouseY <= bounds.y + bounds.clickHeight) {
                 if (snapshot.selectedTab != index) {
                     SvoShopNetwork.CHANNEL.sendToServer(SvoShopActionPacket(index, 0))
                 }
@@ -203,6 +267,38 @@ class SvoShopScreen(
 
         return false
     }
+
+    private fun tabBounds(globalIndex: Int): TabBounds? {
+        val snapshot = menu.currentSnapshot()
+        val tab = snapshot.tabs.getOrNull(globalIndex) ?: return null
+        return if (tab.placement == ShopTabPlacement.RIGHT) {
+            val rightIndex = snapshot.tabs.take(globalIndex).count { it.placement == ShopTabPlacement.RIGHT }
+            TabBounds(
+                x = leftPos + imageWidth + RIGHT_TAB_OFFSET_X,
+                y = topPos + 4 + rightIndex * (TAB_HEIGHT + RIGHT_TAB_SPACING),
+                width = TAB_WIDTH,
+                height = TAB_HEIGHT,
+                clickHeight = TAB_HEIGHT,
+            )
+        } else {
+            val topIndex = snapshot.tabs.take(globalIndex).count { it.placement == ShopTabPlacement.TOP }
+            TabBounds(
+                x = leftPos + topIndex * TAB_WIDTH,
+                y = topPos - TAB_OFFSET_Y,
+                width = TAB_WIDTH,
+                height = TAB_HEIGHT,
+                clickHeight = TAB_CLICK_HEIGHT,
+            )
+        }
+    }
+
+    private data class TabBounds(
+        val x: Int,
+        val y: Int,
+        val width: Int,
+        val height: Int,
+        val clickHeight: Int,
+    )
 
     private fun handlePaginationClick(mouseX: Double, mouseY: Double): Boolean {
         val snapshot = menu.currentSnapshot()

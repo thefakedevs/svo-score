@@ -250,7 +250,10 @@ object BalanceCommand {
     private fun balanceManager(player: ServerPlayer) = PlayerBalanceManager.get(player.serverLevel())
 
     private fun refreshShop(player: ServerPlayer) {
-        SvoShopSessionService.refreshIfOpen(player)?.let { snapshot ->
+        if (!SvoShopSessionService.hasOpenSession(player.uuid)) {
+            return
+        }
+        SvoShopSessionService.refreshAsync(player) { snapshot ->
             SvoShopNetwork.sendToPlayer(player, SvoShopSnapshotPacket(snapshot))
         }
     }

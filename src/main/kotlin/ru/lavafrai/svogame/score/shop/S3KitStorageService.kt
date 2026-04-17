@@ -97,30 +97,40 @@ object S3KitStorageService {
     }
 
     fun loadKitDefinition(id: String): Result<S3KitDefinition> {
+        return runBlocking {
+            loadKitDefinitionSuspending(id)
+        }
+    }
+
+    suspend fun loadKitDefinitionSuspending(id: String): Result<S3KitDefinition> {
         val enabled = state as? State.Enabled ?: return Result.failure(IllegalStateException("S3 kit storage is disabled"))
         return runCatching {
-            runBlocking {
-                val objectKey = buildKitObjectKey(enabled.normalizedPrefix, id)
-                val response = performSignedRequestResponse(
-                    settings = enabled.settings,
-                    method = "GET",
-                    rawPath = "/" + encodePathSegment(enabled.settings.bucket) + "/" + encodeObjectKey(objectKey),
-                    queryParameters = emptyMap(),
-                )
-                val responseBody = response.bodyAsText()
-                if (response.status == HttpStatusCode.NotFound) {
-                    error("Kit '$id' was not found in S3")
-                }
-                if (!response.status.isSuccessStatus()) {
-                    error("Failed to load S3 kit '$id': ${response.status}. Response: $responseBody")
-                }
-                parseKitYaml(id, responseBody)
+            val objectKey = buildKitObjectKey(enabled.normalizedPrefix, id)
+            val response = performSignedRequestResponse(
+                settings = enabled.settings,
+                method = "GET",
+                rawPath = "/" + encodePathSegment(enabled.settings.bucket) + "/" + encodeObjectKey(objectKey),
+                queryParameters = emptyMap(),
+            )
+            val responseBody = response.bodyAsText()
+            if (response.status == HttpStatusCode.NotFound) {
+                error("Kit '$id' was not found in S3")
             }
+            if (!response.status.isSuccessStatus()) {
+                error("Failed to load S3 kit '$id': ${response.status}. Response: $responseBody")
+            }
+            parseKitYaml(id, responseBody)
         }
     }
 
     fun loadKitIntoPlayer(player: ServerPlayer, id: String): Result<DeliverySummary> {
         return loadKitDefinition(id).mapCatching { definition ->
+            deliverKit(player, definition)
+        }
+    }
+
+    fun deliverKitDefinition(player: ServerPlayer, definition: S3KitDefinition): Result<DeliverySummary> {
+        return runCatching {
             deliverKit(player, definition)
         }
     }

@@ -52,6 +52,18 @@ sealed class ShopProduct {
     ) : ShopProduct() {
         override fun action(): ShopProductAction = ShopProductAction.Purchase(price)
     }
+
+    data class BackendKitProduct(
+        override val id: String,
+        override val display: ShopProductDisplay,
+        val kitId: String,
+        val backendUserId: String,
+        val remainingAmount: Int,
+    ) : ShopProduct() {
+        override val filters: List<String> = emptyList()
+
+        override fun action(): ShopProductAction = ShopProductAction.ClaimKit(kitId)
+    }
 }
 
 data class ShopProductDisplay(

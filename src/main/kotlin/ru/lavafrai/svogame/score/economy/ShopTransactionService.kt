@@ -1,15 +1,22 @@
 package ru.lavafrai.svogame.score.economy
 
 import com.mojang.logging.LogUtils
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 import net.minecraftforge.registries.ForgeRegistries
 import ru.lavafrai.svogame.score.gui.ShopTransactionResult
+import ru.lavafrai.svogame.score.shop.BackendInventoryService
 import ru.lavafrai.svogame.score.shop.S3KitStorageService
 import ru.lavafrai.svogame.score.shop.SvoShopKitGateway
 
 object ShopTransactionService {
     private val logger = LogUtils.getLogger()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     fun canInteract(player: ServerPlayer, product: ShopProduct): Boolean {
         return ShopConfigManager.checkFilters(player, product.filters)
@@ -25,6 +32,81 @@ object ShopTransactionService {
             is ShopProduct.EntityProduct -> processEntityPurchase(player, product, level)
             is ShopProduct.KitProduct -> processKitClaim(player, product)
             is ShopProduct.S3KitProduct -> processS3KitPurchase(player, product, level)
+            is ShopProduct.BackendKitProduct -> ShopTransactionResult.GenericFailure("Backend kit claims must be processed asynchronously")
+        }
+    }
+
+    fun processTransactionAsync(
+        player: ServerPlayer,
+        product: ShopProduct,
+        level: ServerLevel,
+        onResult: (ShopTransactionResult) -> Unit,
+    ) {
+        if (product !is ShopProduct.BackendKitProduct) {
+            onResult(processTransaction(player, product, level))
+            return
+        }
+        if (!canInteract(player, product)) {
+            onResult(ShopTransactionResult.PermissionDenied)
+            return
+        }
+        if (product.remainingAmount <= 0) {
+            onResult(ShopTransactionResult.KitUnavailable)
+            return
+        }
+
+        scope.launch {
+            val kitDefinitionResult = S3KitStorageService.loadKitDefinitionSuspending(product.kitId)
+            if (kitDefinitionResult.isFailure) {
+                logger.error(
+                    "Failed to pre-load backend S3 kit '{}' for player '{}' ({})",
+                    product.kitId,
+                    player.scoreboardName,
+                    player.uuid,
+                    kitDefinitionResult.exceptionOrNull(),
+                )
+                player.server.execute {
+                    onResult(ShopTransactionResult.GenericFailure("Failed to load kit"))
+                }
+                return@launch
+            }
+
+            val consumeResult = BackendInventoryService.consumeKit(player, product.kitId)
+            if (consumeResult.isFailure) {
+                logger.error(
+                    "Failed to consume backend kit '{}' for player '{}' ({})",
+                    product.kitId,
+                    player.scoreboardName,
+                    player.uuid,
+                    consumeResult.exceptionOrNull(),
+                )
+                player.server.execute {
+                    onResult(ShopTransactionResult.GenericFailure("Failed to confirm kit claim"))
+                }
+                return@launch
+            }
+
+            player.server.execute {
+                val deliveryResult = S3KitStorageService.deliverKitDefinition(player, kitDefinitionResult.getOrThrow())
+                if (deliveryResult.isFailure) {
+                    scope.launch {
+                        val rollback = BackendInventoryService.refundKit(player, product.kitId)
+                        logger.error(
+                            "Failed to deliver consumed backend kit '{}' to player '{}' ({}). Rollback success={}",
+                            product.kitId,
+                            player.scoreboardName,
+                            player.uuid,
+                            rollback.isSuccess,
+                            deliveryResult.exceptionOrNull(),
+                        )
+                    }
+                    onResult(ShopTransactionResult.GenericFailure("Kit was consumed but could not be delivered. Contact an administrator"))
+                    return@execute
+                }
+
+                notifyDroppedItems(player, product.kitId, deliveryResult.getOrThrow().droppedItems)
+                onResult(ShopTransactionResult.Success)
+            }
         }
     }
 
@@ -132,25 +214,25 @@ object ShopTransactionService {
         val deliveryResult = S3KitStorageService.loadKitIntoPlayer(player, product.kitId)
         if (deliveryResult.isFailure) {
             balanceManager.addBalance(player.uuid, product.price)
-            val error = deliveryResult.exceptionOrNull()
             logger.error(
                 "Failed to deliver S3 kit '{}' to player '{}' ({})",
                 product.kitId,
                 player.scoreboardName,
                 player.uuid,
-                error
+                deliveryResult.exceptionOrNull(),
             )
-            return ShopTransactionResult.GenericFailure("Не удалось подключиться к серверу")
+            return ShopTransactionResult.GenericFailure("Failed to connect to kit server")
         }
 
-        val deliverySummary = deliveryResult.getOrThrow()
-        if (deliverySummary.droppedItems > 0) {
+        notifyDroppedItems(player, product.kitId, deliveryResult.getOrThrow().droppedItems)
+        return ShopTransactionResult.Success
+    }
+
+    private fun notifyDroppedItems(player: ServerPlayer, kitId: String, droppedItems: Int) {
+        if (droppedItems > 0) {
             player.sendSystemMessage(
-                net.minecraft.network.chat.Component.literal(
-                    "S3 kit '${product.kitId}' overflowed: ${deliverySummary.droppedItems} items were dropped nearby."
-                )
+                Component.literal("S3 kit '$kitId' overflowed: $droppedItems items were dropped nearby.")
             )
         }
-        return ShopTransactionResult.Success
     }
 }

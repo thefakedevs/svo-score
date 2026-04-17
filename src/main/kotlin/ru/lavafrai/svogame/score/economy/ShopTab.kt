@@ -9,4 +9,10 @@ data class ShopTab(
     val name: Component,
     val filters: List<String>,
     val products: List<ShopProduct>,
+    val placement: ShopTabPlacement = ShopTabPlacement.TOP,
 )
+
+enum class ShopTabPlacement {
+    TOP,
+    RIGHT,
+}
