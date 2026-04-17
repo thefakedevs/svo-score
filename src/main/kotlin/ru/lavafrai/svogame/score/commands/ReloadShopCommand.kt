@@ -29,7 +29,7 @@ object ReloadShopCommand {
         val error = ShopConfigManager.reload()
         if (error != null) {
             context.source.sendFailure(
-                Component.literal("Failed to reload SvoShop config: $error").withStyle(ChatFormatting.RED)
+                Component.translatable("message.svoshop.reload.failed", error).withStyle(ChatFormatting.RED)
             )
             return 0
         }
@@ -39,7 +39,7 @@ object ReloadShopCommand {
         }
 
         context.source.sendSuccess(
-            { Component.literal("SvoShop configuration reloaded successfully").withStyle(ChatFormatting.GREEN) },
+            { Component.translatable("message.svoshop.reload.success").withStyle(ChatFormatting.GREEN) },
             true
         )
         return 1

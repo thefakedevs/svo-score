@@ -24,7 +24,9 @@ class SvoShopTransactionResultPacket(val result: ShopTransactionResult) {
                 }
                 is ShopTransactionResult.GenericFailure -> {
                     buffer.writeUtf("generic_failure")
-                    buffer.writeUtf(result.message)
+                    buffer.writeUtf(result.translationKey)
+                    buffer.writeInt(result.args.size)
+                    result.args.forEach(buffer::writeUtf)
                 }
                 is ShopTransactionResult.EntitySpawned -> {
                     buffer.writeUtf("entity_spawned")
@@ -55,11 +57,14 @@ class SvoShopTransactionResultPacket(val result: ShopTransactionResult) {
                 "entity_spawn_failed" -> ShopTransactionResult.EntitySpawnFailed
                 "kit_unavailable" -> ShopTransactionResult.KitUnavailable
                 "kit_overflow" -> ShopTransactionResult.KitStoredForLater(buffer.readInt())
-                "generic_failure" -> ShopTransactionResult.GenericFailure(buffer.readUtf())
+                "generic_failure" -> ShopTransactionResult.GenericFailure(
+                    translationKey = buffer.readUtf(),
+                    args = List(buffer.readInt()) { buffer.readUtf() },
+                )
                 "entity_spawned" -> ShopTransactionResult.EntitySpawned(buffer.readUtf(), buffer.readUtf())
                 "spawn_platform_occupied" -> ShopTransactionResult.SpawnPlatformOccupied(List(buffer.readInt()) { buffer.readUtf() })
                 "no_spawn_platforms" -> ShopTransactionResult.NoSpawnPlatforms(List(buffer.readInt()) { buffer.readUtf() })
-                else -> ShopTransactionResult.GenericFailure(type)
+                else -> ShopTransactionResult.GenericFailure("gui.svoshop.shop.transaction.unknown", listOf(type))
             }
             return SvoShopTransactionResultPacket(result)
         }

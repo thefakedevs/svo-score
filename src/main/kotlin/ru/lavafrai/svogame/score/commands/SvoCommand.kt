@@ -94,23 +94,33 @@ object SvoCommand {
         val player = context.source.playerOrException
         val id = StringArgumentType.getString(context, "id")
         if (!S3KitStorageService.isEnabled()) {
-            context.source.sendFailure(Component.literal("S3 kit storage is disabled"))
+            context.source.sendFailure(Component.translatable("message.svoshop.s3kit.disabled"))
             return 0
         }
 
         val result = S3KitStorageService.loadKitIntoPlayer(player, id)
         if (result.isFailure) {
-            context.source.sendFailure(Component.literal(result.exceptionOrNull()?.message ?: "Failed to load S3 kit"))
+            context.source.sendFailure(
+                Component.translatable(
+                    "message.svoshop.s3kit.load.failed",
+                    result.exceptionOrNull()?.message ?: "unknown",
+                )
+            )
             return 0
         }
 
         val summary = result.getOrThrow()
         val message = if (summary.droppedItems > 0) {
-            "Loaded S3 kit '$id': delivered ${summary.deliveredItems} items, dropped ${summary.droppedItems} nearby."
+            Component.translatable(
+                "message.svoshop.s3kit.load.success_with_drops",
+                id,
+                summary.deliveredItems,
+                summary.droppedItems,
+            )
         } else {
-            "Loaded S3 kit '$id': delivered ${summary.deliveredItems} items."
+            Component.translatable("message.svoshop.s3kit.load.success", id, summary.deliveredItems)
         }
-        context.source.sendSuccess({ Component.literal(message).withStyle(ChatFormatting.GREEN) }, true)
+        context.source.sendSuccess({ message.withStyle(ChatFormatting.GREEN) }, true)
         return 1
     }
 
@@ -118,19 +128,27 @@ object SvoCommand {
         val player = context.source.playerOrException
         val id = StringArgumentType.getString(context, "id")
         if (!S3KitStorageService.isEnabled()) {
-            context.source.sendFailure(Component.literal("S3 kit storage is disabled"))
+            context.source.sendFailure(Component.translatable("message.svoshop.s3kit.disabled"))
             return 0
         }
 
         val result = S3KitStorageService.exportPlayerKit(player, id)
         if (result.isFailure) {
-            context.source.sendFailure(Component.literal(result.exceptionOrNull()?.message ?: "Failed to export S3 kit"))
+            context.source.sendFailure(
+                Component.translatable(
+                    "message.svoshop.s3kit.export.failed",
+                    result.exceptionOrNull()?.message ?: "unknown",
+                )
+            )
             return 0
         }
 
         val summary = result.getOrThrow()
         context.source.sendSuccess(
-            { Component.literal("Exported S3 kit '$id' with ${summary.itemCount} entries").withStyle(ChatFormatting.GREEN) },
+            {
+                Component.translatable("message.svoshop.s3kit.export.success", id, summary.itemCount)
+                    .withStyle(ChatFormatting.GREEN)
+            },
             true
         )
         return 1
@@ -140,7 +158,7 @@ object SvoCommand {
         val player = context.source.playerOrException
         val itemStack = player.mainHandItem
         if (itemStack.isEmpty) {
-            context.source.sendFailure(Component.literal("Hold an item to export"))
+            context.source.sendFailure(Component.translatable("message.svoshop.export.item.no_item"))
             return 0
         }
 
@@ -153,7 +171,7 @@ object SvoCommand {
             price = 100,
             grantNbt = grantStack.tag?.toString(),
         )
-        sendCopyableJson(context, "Item exported!", gson.toJson(config))
+        sendCopyableJson(context, Component.translatable("message.svoshop.export.item.success"), gson.toJson(config))
         return 1
     }
 
@@ -161,11 +179,11 @@ object SvoCommand {
         val player = context.source.playerOrException
         val entity = getTargetEntity(player, 10.0)
         if (entity == null) {
-            context.source.sendFailure(Component.literal("Look at an entity to export"))
+            context.source.sendFailure(Component.translatable("message.svoshop.export.entity.no_target"))
             return 0
         }
         if (entity is ItemEntity || entity is net.minecraft.world.entity.player.Player) {
-            context.source.sendFailure(Component.literal("Cannot export this target"))
+            context.source.sendFailure(Component.translatable("message.svoshop.export.entity.invalid_target"))
             return 0
         }
 
@@ -185,7 +203,7 @@ object SvoCommand {
             grantNbt = if (nbt.isEmpty) null else nbt.toString(),
             displayLore = listOf("Exported entity"),
         )
-        sendCopyableJson(context, "Entity exported!", gson.toJson(config))
+        sendCopyableJson(context, Component.translatable("message.svoshop.export.entity.success"), gson.toJson(config))
         return 1
     }
 
@@ -196,7 +214,7 @@ object SvoCommand {
         } else if (getTargetEntity(player, 10.0) != null) {
             exportEntity(context)
         } else {
-            context.source.sendFailure(Component.literal("Hold an item or look at an entity to export"))
+            context.source.sendFailure(Component.translatable("message.svoshop.export.auto.no_target"))
             0
         }
     }
@@ -216,7 +234,7 @@ object SvoCommand {
                 "yaw" to player.yRot,
             )
         )
-        sendCopyableJson(context, "Platform exported!", json)
+        sendCopyableJson(context, Component.translatable("message.svoshop.export.platform.success"), json)
         return 1
     }
 
@@ -235,33 +253,33 @@ object SvoCommand {
                 "yaw" to player.yRot,
             )
         )
-        sendCopyableJson(context, "Platform exported!", json)
+        sendCopyableJson(context, Component.translatable("message.svoshop.export.platform.success"), json)
         return 1
     }
 
     private fun showRotation(context: CommandContext<CommandSourceStack>): Int {
         val yaw = context.source.playerOrException.yRot
-        val message = Component.literal("Your yaw: ")
+        val message = Component.translatable("message.svoshop.rotation.yaw")
             .append(Component.literal(yaw.toString()).withStyle(ChatFormatting.WHITE))
             .append(Component.literal(" "))
             .append(
-                Component.literal("[Copy]").withStyle(ChatFormatting.GREEN).withStyle { style ->
+                Component.translatable("message.svoshop.command.copy").withStyle(ChatFormatting.GREEN).withStyle { style ->
                     style.withClickEvent(ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD, yaw.toString()))
-                        .withHoverEvent(HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("Copy yaw")))
+                        .withHoverEvent(HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.translatable("message.svoshop.command.copy_yaw")))
                 }
             )
         context.source.sendSuccess({ message }, false)
         return 1
     }
 
-    private fun sendCopyableJson(context: CommandContext<CommandSourceStack>, label: String, json: String) {
-        val message = Component.literal("$label ")
+    private fun sendCopyableJson(context: CommandContext<CommandSourceStack>, label: Component, json: String) {
+        val message = label.copy().append(Component.literal(" "))
             .append(
-                Component.literal("[Click to Copy]")
+                Component.translatable("message.svoshop.command.click_to_copy")
                     .withStyle(ChatFormatting.GREEN)
                     .withStyle { style ->
                         style.withClickEvent(ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD, json))
-                            .withHoverEvent(HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("Copy JSON")))
+                            .withHoverEvent(HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.translatable("message.svoshop.command.copy_json")))
                     }
             )
         context.source.sendSuccess({ message }, false)

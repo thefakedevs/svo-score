@@ -114,7 +114,7 @@ class SvoShopScreen(
             is ShopTransactionResult.KitStoredForLater ->
                 Component.translatable("gui.svoshop.shop.transaction.kit_overflow", result.leftoverItems).withStyle(ChatFormatting.YELLOW)
             is ShopTransactionResult.GenericFailure ->
-                Component.literal(result.message).withStyle(ChatFormatting.RED)
+                Component.translatable(result.translationKey, *result.args.toTypedArray()).withStyle(ChatFormatting.RED)
             is ShopTransactionResult.EntitySpawned ->
                 Component.translatable(
                     "gui.svoshop.shop.transaction.entity_spawned",

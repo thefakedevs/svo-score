@@ -43,8 +43,8 @@ object BackendKitCatalogProvider : SvoShopCatalogProvider {
             icon.setHoverName(Component.literal(stack.displayName))
             val description = buildList {
                 stack.description?.takeIf { it.isNotBlank() }?.let { add(Component.literal(it).withStyle(ChatFormatting.GRAY)) }
-                add(Component.literal("S3 kit: ${stack.assetKey}").withStyle(ChatFormatting.DARK_GRAY))
-                add(Component.literal("Available: ${stack.amount}").withStyle(ChatFormatting.GREEN))
+                add(Component.translatable("gui.svoshop.shop.backend_kit.asset", stack.assetKey).withStyle(ChatFormatting.DARK_GRAY))
+                add(Component.translatable("gui.svoshop.shop.backend_kit.available", stack.amount).withStyle(ChatFormatting.GREEN))
             }
             applyLore(
                 icon,

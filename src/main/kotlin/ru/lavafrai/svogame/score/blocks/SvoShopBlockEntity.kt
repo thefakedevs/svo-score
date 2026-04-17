@@ -15,7 +15,7 @@ class SvoShopBlockEntity(
     pos: BlockPos,
     blockState: BlockState,
 ) : BlockEntity(Registration.SVO_SHOP_BE, pos, blockState), MenuProvider {
-    override fun getDisplayName(): Component = Component.literal("SvoShop")
+    override fun getDisplayName(): Component = Component.translatable("block.svoshop.svo_shop")
 
     override fun createMenu(containerId: Int, playerInventory: Inventory, player: Player): AbstractContainerMenu {
         return SvoShopMenu(containerId, playerInventory, this)

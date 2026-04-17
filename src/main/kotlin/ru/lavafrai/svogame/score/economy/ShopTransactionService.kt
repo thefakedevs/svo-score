@@ -32,7 +32,7 @@ object ShopTransactionService {
             is ShopProduct.EntityProduct -> processEntityPurchase(player, product, level)
             is ShopProduct.KitProduct -> processKitClaim(player, product)
             is ShopProduct.S3KitProduct -> processS3KitPurchase(player, product, level)
-            is ShopProduct.BackendKitProduct -> ShopTransactionResult.GenericFailure("Backend kit claims must be processed asynchronously")
+            is ShopProduct.BackendKitProduct -> ShopTransactionResult.GenericFailure("gui.svoshop.shop.transaction.backend_async_required")
         }
     }
 
@@ -66,7 +66,7 @@ object ShopTransactionService {
                     kitDefinitionResult.exceptionOrNull(),
                 )
                 player.server.execute {
-                    onResult(ShopTransactionResult.GenericFailure("Failed to load kit"))
+                    onResult(ShopTransactionResult.GenericFailure("gui.svoshop.shop.transaction.failed_load_kit"))
                 }
                 return@launch
             }
@@ -81,7 +81,7 @@ object ShopTransactionService {
                     consumeResult.exceptionOrNull(),
                 )
                 player.server.execute {
-                    onResult(ShopTransactionResult.GenericFailure("Failed to confirm kit claim"))
+                    onResult(ShopTransactionResult.GenericFailure("gui.svoshop.shop.transaction.failed_confirm_kit"))
                 }
                 return@launch
             }
@@ -100,7 +100,7 @@ object ShopTransactionService {
                             deliveryResult.exceptionOrNull(),
                         )
                     }
-                    onResult(ShopTransactionResult.GenericFailure("Kit was consumed but could not be delivered. Contact an administrator"))
+                    onResult(ShopTransactionResult.GenericFailure("gui.svoshop.shop.transaction.kit_consumed_delivery_failed"))
                     return@execute
                 }
 
@@ -197,7 +197,10 @@ object ShopTransactionService {
             is SvoShopKitGateway.KitClaimResult.DeliveryOverflow -> {
                 ShopTransactionResult.KitStoredForLater(result.leftovers.sumOf { it.count })
             }
-            is SvoShopKitGateway.KitClaimResult.Error -> ShopTransactionResult.GenericFailure(result.message)
+            is SvoShopKitGateway.KitClaimResult.Error -> ShopTransactionResult.GenericFailure(
+                "gui.svoshop.shop.transaction.kit_gateway_error",
+                listOf(result.message),
+            )
         }
     }
 
@@ -221,7 +224,7 @@ object ShopTransactionService {
                 player.uuid,
                 deliveryResult.exceptionOrNull(),
             )
-            return ShopTransactionResult.GenericFailure("Failed to connect to kit server")
+            return ShopTransactionResult.GenericFailure("gui.svoshop.shop.transaction.kit_server_failed")
         }
 
         notifyDroppedItems(player, product.kitId, deliveryResult.getOrThrow().droppedItems)
@@ -231,7 +234,7 @@ object ShopTransactionService {
     private fun notifyDroppedItems(player: ServerPlayer, kitId: String, droppedItems: Int) {
         if (droppedItems > 0) {
             player.sendSystemMessage(
-                Component.literal("S3 kit '$kitId' overflowed: $droppedItems items were dropped nearby.")
+                Component.translatable("message.svoshop.s3kit.overflow_dropped", kitId, droppedItems)
             )
         }
     }
