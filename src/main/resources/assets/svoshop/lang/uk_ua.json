@@ -1,5 +1,6 @@
 {
   "block.svoshop.svo_shop": "Крамниця SVO",
+  "block.svoshop.casino": "Casino",
   "item_group.svoshop.svo_tab": "SvoShop",
   "gui.svoshop.shop.balance": "Баланс: %s",
   "gui.svoshop.shop.price": "Ціна: %s",
@@ -68,4 +69,18 @@
   "message.svoshop.command.copy_yaw": "Скопіювати yaw",
   "message.svoshop.command.click_to_copy": "[Натисніть, щоб скопіювати]",
   "message.svoshop.command.copy_json": "Скопіювати JSON"
+  ,
+  "gui.svoshop.casino.loading": "Завантаження лутбоксів...",
+  "gui.svoshop.casino.title": "Лутбокси",
+  "gui.svoshop.casino.empty": "Немає доступних лутбоксів",
+  "gui.svoshop.casino.available": "%s шт",
+  "gui.svoshop.casino.drops": "Можливі нагороди",
+  "gui.svoshop.casino.back": "Назад",
+  "gui.svoshop.casino.open": "Відкрити",
+  "gui.svoshop.casino.duration.seconds": "%s с",
+  "gui.svoshop.casino.duration.minutes": "%s хв",
+  "gui.svoshop.casino.duration.hours": "%s год",
+  "gui.svoshop.casino.duration.days": "%s д",
+  "gui.svoshop.casino.duration.months": "%s міс",
+  "gui.svoshop.casino.duration.years": "%s р"
 }

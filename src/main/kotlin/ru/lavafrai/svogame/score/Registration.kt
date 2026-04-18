@@ -13,8 +13,11 @@ import net.minecraftforge.common.extensions.IForgeMenuType
 import net.minecraftforge.eventbus.api.IEventBus
 import net.minecraftforge.registries.DeferredRegister
 import net.minecraftforge.registries.ForgeRegistries
+import ru.lavafrai.svogame.score.blocks.CasinoBlock
+import ru.lavafrai.svogame.score.blocks.CasinoBlockEntity
 import ru.lavafrai.svogame.score.blocks.SvoShopBlock
 import ru.lavafrai.svogame.score.blocks.SvoShopBlockEntity
+import ru.lavafrai.svogame.score.gui.CasinoMenu
 import ru.lavafrai.svogame.score.gui.SvoShopMenu
 import thedarkcolour.kotlinforforge.forge.registerObject
 
@@ -27,17 +30,28 @@ object Registration {
 
     val SVO_SHOP_BLOCK by BLOCKS.registerObject("svo_shop") { SvoShopBlock() }
     val SVO_SHOP_ITEM by ITEMS.registerObject("svo_shop") { BlockItem(SVO_SHOP_BLOCK, Item.Properties()) }
+    val CASINO_BLOCK by BLOCKS.registerObject("casino") { CasinoBlock() }
+    val CASINO_ITEM by ITEMS.registerObject("casino") { BlockItem(CASINO_BLOCK, Item.Properties()) }
     val SVO_SHOP_BE: BlockEntityType<SvoShopBlockEntity> by BLOCK_ENTITIES.registerObject("svo_shop") {
         BlockEntityType.Builder.of(::SvoShopBlockEntity, SVO_SHOP_BLOCK).build(null)
     }
+    val CASINO_BE: BlockEntityType<CasinoBlockEntity> by BLOCK_ENTITIES.registerObject("casino") {
+        BlockEntityType.Builder.of(::CasinoBlockEntity, CASINO_BLOCK).build(null)
+    }
     val SVO_SHOP_MENU: MenuType<SvoShopMenu> by MENUS.registerObject("svo_shop") {
         IForgeMenuType.create(::SvoShopMenu)
+    }
+    val CASINO_MENU: MenuType<CasinoMenu> by MENUS.registerObject("casino") {
+        IForgeMenuType.create(::CasinoMenu)
     }
     val SVO_TAB by CREATIVE_MODE_TABS.registerObject("svo_tab") {
         CreativeModeTab.builder()
             .title(Component.translatable("item_group.svoshop.svo_tab"))
             .icon { ItemStack(SVO_SHOP_ITEM) }
-            .displayItems { _, output -> output.accept(SVO_SHOP_ITEM) }
+            .displayItems { _, output ->
+                output.accept(SVO_SHOP_ITEM)
+                output.accept(CASINO_ITEM)
+            }
             .build()
     }
 

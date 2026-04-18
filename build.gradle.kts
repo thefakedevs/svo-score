@@ -26,6 +26,14 @@ repositories {
     }
 
     maven {
+        name = "GeckoLib"
+        url = uri("https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/")
+        content {
+            includeGroup("software.bernie.geckolib")
+        }
+    }
+
+    maven {
         name = "svocraftRepository"
         url = uri("https://reposilite.artembay.ru/releases")
     }
@@ -98,7 +106,7 @@ dependencies {
 
     implementation(fg.deobf("curse.maven:timeless-and-classics-zero-1028108:6632240"))
     implementation(fg.deobf("com.atsushio.superbwarfare:superbwarfare:svocraft-1.20.1-0.8.8-c7570ac14"))
-    implementation(fg.deobf("curse.maven:geckolib-388172:7025129"))
+    implementation(fg.deobf("software.bernie.geckolib:geckolib-forge-1.20.1:4.7.4"))
     implementation(fg.deobf("curse.maven:curios-309927:5680164"))
 
     implementation(fg.deobf("ru.lavafrai.svogame:svocraft:1.0-SNAPSHOT-da62325"))

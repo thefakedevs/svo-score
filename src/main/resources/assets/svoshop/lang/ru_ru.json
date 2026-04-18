@@ -1,5 +1,6 @@
 {
   "block.svoshop.svo_shop": "Магазин SVO",
+  "block.svoshop.casino": "Casino",
   "item_group.svoshop.svo_tab": "SvoShop",
   "gui.svoshop.shop.balance": "Баланс: %s",
   "gui.svoshop.shop.price": "Цена: %s",
@@ -68,4 +69,18 @@
   "message.svoshop.command.copy_yaw": "Скопировать yaw",
   "message.svoshop.command.click_to_copy": "[Нажмите, чтобы скопировать]",
   "message.svoshop.command.copy_json": "Скопировать JSON"
+  ,
+  "gui.svoshop.casino.loading": "Загрузка лутбоксов...",
+  "gui.svoshop.casino.title": "Лутбоксы",
+  "gui.svoshop.casino.empty": "Нет доступных лутбоксов",
+  "gui.svoshop.casino.available": "%s шт",
+  "gui.svoshop.casino.drops": "Возможные награды",
+  "gui.svoshop.casino.back": "Назад",
+  "gui.svoshop.casino.open": "Открыть",
+  "gui.svoshop.casino.duration.seconds": "%s сек",
+  "gui.svoshop.casino.duration.minutes": "%s мин",
+  "gui.svoshop.casino.duration.hours": "%s ч",
+  "gui.svoshop.casino.duration.days": "%s д",
+  "gui.svoshop.casino.duration.months": "%s мес",
+  "gui.svoshop.casino.duration.years": "%s г"
 }

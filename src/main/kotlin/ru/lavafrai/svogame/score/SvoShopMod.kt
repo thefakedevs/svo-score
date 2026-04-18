@@ -3,6 +3,7 @@
 package ru.lavafrai.svogame.score
 
 import com.mojang.logging.LogUtils
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderers
 import net.minecraft.client.gui.screens.MenuScreens
 import net.minecraftforge.fml.common.Mod
 import net.minecraftforge.fml.ModLoadingContext
@@ -11,7 +12,9 @@ import net.minecraftforge.fml.event.config.ModConfigEvent
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent
 import ru.lavafrai.svogame.score.config.SvoShopCommonConfig
+import ru.lavafrai.svogame.score.client.CasinoBlockRenderer
 import ru.lavafrai.svogame.score.economy.ShopConfigManager
+import ru.lavafrai.svogame.score.gui.CasinoScreen
 import ru.lavafrai.svogame.score.gui.SvoShopScreen
 import ru.lavafrai.svogame.score.network.SvoShopNetwork
 import ru.lavafrai.svogame.score.shop.BackendKitCatalogProvider
@@ -58,6 +61,8 @@ class SvoShopMod {
     private fun clientSetup(event: FMLClientSetupEvent) {
         event.enqueueWork {
             MenuScreens.register(Registration.SVO_SHOP_MENU, ::SvoShopScreen)
+            MenuScreens.register(Registration.CASINO_MENU, ::CasinoScreen)
+            BlockEntityRenderers.register(Registration.CASINO_BE) { CasinoBlockRenderer() }
         }
     }
 }

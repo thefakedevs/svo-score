@@ -1,5 +1,6 @@
 {
   "block.svoshop.svo_shop": "SVO Shop",
+  "block.svoshop.casino": "Casino",
   "item_group.svoshop.svo_tab": "SvoShop",
   "gui.svoshop.shop.balance": "Balance: %s",
   "gui.svoshop.shop.price": "Price: %s",
@@ -68,4 +69,18 @@
   "message.svoshop.command.copy_yaw": "Copy yaw",
   "message.svoshop.command.click_to_copy": "[Click to Copy]",
   "message.svoshop.command.copy_json": "Copy JSON"
+  ,
+  "gui.svoshop.casino.loading": "Loading lootboxes...",
+  "gui.svoshop.casino.title": "Lootboxes",
+  "gui.svoshop.casino.empty": "No lootboxes available",
+  "gui.svoshop.casino.available": "%s pc",
+  "gui.svoshop.casino.drops": "Possible drops",
+  "gui.svoshop.casino.back": "Back",
+  "gui.svoshop.casino.open": "Open",
+  "gui.svoshop.casino.duration.seconds": "%s sec",
+  "gui.svoshop.casino.duration.minutes": "%s min",
+  "gui.svoshop.casino.duration.hours": "%s h",
+  "gui.svoshop.casino.duration.days": "%s d",
+  "gui.svoshop.casino.duration.months": "%s mo",
+  "gui.svoshop.casino.duration.years": "%s y"
 }
