@@ -29,6 +29,8 @@ class CasinoScreen(
         const val LIST_SLOT_SECTION_HEIGHT = 3 * 18 + 17
         const val LIST_BOTTOM_BORDER_HEIGHT = 7
         const val LIST_IMAGE_HEIGHT = LIST_SLOT_SECTION_HEIGHT + LIST_BOTTOM_BORDER_HEIGHT
+        const val LIST_IMAGE_WIDTH = 176
+        const val DETAIL_IMAGE_WIDTH = 264
         const val DETAIL_IMAGE_HEIGHT = 166
         const val PAGE_SIZE = 27
         const val PAGINATION_Y = 7
@@ -41,14 +43,14 @@ class CasinoScreen(
         const val DETAIL_TITLE_Y = 8
         const val DESCRIPTION_X = 72
         const val DESCRIPTION_Y = 20
-        const val DESCRIPTION_WIDTH = 94
+        const val DESCRIPTION_WIDTH = 182
         const val DESCRIPTION_MAX_LINES = 4
         const val DROP_AREA_X = 72
         const val DROP_AREA_Y = 80
-        const val DROP_AREA_WIDTH = 86
+        const val DROP_AREA_WIDTH = 174
         const val DROP_AREA_HEIGHT = 54
         const val DROP_ROW_HEIGHT = 18
-        const val DROP_NAME_WIDTH = 66
+        const val DROP_NAME_WIDTH = 154
         const val SCROLLBAR_WIDTH = 6
     }
 
@@ -58,7 +60,7 @@ class CasinoScreen(
     private var lastDetailId = ""
 
     init {
-        imageWidth = 176
+        imageWidth = LIST_IMAGE_WIDTH
         imageHeight = LIST_IMAGE_HEIGHT
     }
 
@@ -436,12 +438,19 @@ class CasinoScreen(
     }
 
     private fun syncPageSize() {
-        val targetHeight = when (menu.currentSnapshot().view) {
+        val snapshot = menu.currentSnapshot()
+        val targetWidth = when (snapshot.view) {
+            CasinoView.LIST -> LIST_IMAGE_WIDTH
+            CasinoView.DETAIL -> DETAIL_IMAGE_WIDTH
+        }
+        val targetHeight = when (snapshot.view) {
             CasinoView.LIST -> LIST_IMAGE_HEIGHT
             CasinoView.DETAIL -> DETAIL_IMAGE_HEIGHT
         }
-        if (imageHeight != targetHeight) {
+        if (imageWidth != targetWidth || imageHeight != targetHeight) {
+            imageWidth = targetWidth
             imageHeight = targetHeight
+            leftPos = (width - imageWidth) / 2
             topPos = (height - imageHeight) / 2
         }
     }
