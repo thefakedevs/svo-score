@@ -19,6 +19,9 @@ object BackendInventoryService {
     private var assetDefinitionsById: Map<String, BackendAssetDefinition> = emptyMap()
 
     @Volatile
+    private var assetDefinitionsByKey: Map<String, BackendAssetDefinition> = emptyMap()
+
+    @Volatile
     private var lastAssetRefreshMillis: Long = 0
 
     data class BackendKitStack(
@@ -136,6 +139,21 @@ object BackendInventoryService {
         }
     }
 
+    suspend fun ensureAssetDefinitionsLoaded() {
+        val settings = SvoShopCommonConfig.backendSnapshot()
+        if (settings.isEnabled()) {
+            refreshAssetsIfExpired(settings)
+        }
+    }
+
+    fun assetDefinitionIdByKey(assetKey: String): String? {
+        return assetDefinitionsByKey[assetKey]?.id
+    }
+
+    fun assetDisplayNameByKey(assetKey: String): String? {
+        return assetDefinitionsByKey[assetKey]?.displayName
+    }
+
     suspend fun consumeKit(player: ServerPlayer, assetKey: String): Result<Unit> {
         return mutateStackable(player, assetKey, "/remove", "svoshop_kit_claim", "SvoShop S3 kit claim")
     }
@@ -189,7 +207,6 @@ object BackendInventoryService {
                 settings = settings,
                 path = "/api/admin/assets",
                 query = linkedMapOf(
-                    "ownershipModel" to "stackable",
                     "page" to page.toString(),
                     "perPage" to "200",
                 ),
@@ -202,6 +219,7 @@ object BackendInventoryService {
         }
 
         assetDefinitionsById = result
+        assetDefinitionsByKey = result.values.associateBy { it.key }
         lastAssetRefreshMillis = Instant.now().toEpochMilli()
         logger.info("Loaded {} backend asset definitions for SvoShop", result.size)
         logger.info(

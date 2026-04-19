@@ -5,6 +5,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import net.minecraft.server.level.ServerPlayer
 import net.minecraftforge.event.RegisterCommandsEvent
 import net.minecraftforge.event.entity.player.PlayerEvent
+import net.minecraftforge.event.TickEvent
 import net.minecraftforge.eventbus.api.SubscribeEvent
 import net.minecraftforge.fml.common.Mod
 import ru.lavafrai.svogame.gameMod.api.SvoGameApi
@@ -19,6 +20,7 @@ import ru.lavafrai.svogame.score.economy.PlayerBalanceManager
 import ru.lavafrai.svogame.score.gui.RewardAnnouncer
 import ru.lavafrai.svogame.score.network.SvoShopNetwork
 import ru.lavafrai.svogame.score.network.packets.SvoShopSnapshotPacket
+import ru.lavafrai.svogame.score.shop.CasinoOpeningService
 import ru.lavafrai.svogame.score.shop.SvoShopSessionService
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
@@ -47,6 +49,14 @@ object SvoShopEventHandler {
         BalanceCommand.register(event.dispatcher)
         SvoCommand.register(event.dispatcher)
         ReloadShopCommand.register(event.dispatcher)
+    }
+
+    @SubscribeEvent
+    fun onServerTick(event: TickEvent.ServerTickEvent) {
+        if (event.phase != TickEvent.Phase.END) {
+            return
+        }
+        CasinoOpeningService.tick(event.server)
     }
 
     @SubscribeEvent

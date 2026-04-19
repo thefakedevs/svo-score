@@ -81,6 +81,16 @@ object CasinoSessionService {
         return createReadySnapshot(session)
     }
 
+    fun getOpeningContext(player: ServerPlayer): CasinoOpeningContext? {
+        val session = sessions[player.uuid] ?: return null
+        val selectedId = session.selectedLootboxId ?: return null
+        val lootbox = session.detail?.lootbox ?: session.lootboxes.firstOrNull { it.lootboxId == selectedId } ?: return null
+        return CasinoOpeningContext(
+            lootbox = lootbox,
+            drops = session.detail?.drops.orEmpty(),
+        )
+    }
+
     fun selectSlotAsync(player: ServerPlayer, slotIndex: Int, onReady: (CasinoSnapshot) -> Unit): CasinoSnapshot {
         val session = sessions[player.uuid] ?: Session(player.uuid).also { sessions[player.uuid] = it }
         val lootbox = getLootboxForSlot(player, slotIndex) ?: return createReadySnapshot(session)
@@ -309,4 +319,9 @@ object CasinoSessionService {
 
         return Component.translatable(key, value)
     }
+
+    data class CasinoOpeningContext(
+        val lootbox: BackendLootboxService.BackendOwnedLootbox,
+        val drops: List<BackendLootboxService.BackendLootboxDrop>,
+    )
 }

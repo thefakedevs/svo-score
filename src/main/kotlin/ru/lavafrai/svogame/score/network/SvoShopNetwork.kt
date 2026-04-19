@@ -9,6 +9,8 @@ import net.minecraftforge.network.PacketDistributor
 import net.minecraftforge.network.simple.SimpleChannel
 import ru.lavafrai.svogame.score.SvoShopMod
 import ru.lavafrai.svogame.score.network.packets.CasinoActionPacket
+import ru.lavafrai.svogame.score.network.packets.CasinoOpeningClearPacket
+import ru.lavafrai.svogame.score.network.packets.CasinoOpeningSnapshotPacket
 import ru.lavafrai.svogame.score.network.packets.CasinoSnapshotPacket
 import ru.lavafrai.svogame.score.network.packets.SvoShopActionPacket
 import ru.lavafrai.svogame.score.network.packets.SvoShopSnapshotPacket
@@ -62,6 +64,20 @@ object SvoShopNetwork {
             SvoShopTransactionResultPacket::encode,
             SvoShopTransactionResultPacket::decode,
             SvoShopTransactionResultPacket::handle,
+        )
+        CHANNEL.registerMessage(
+            nextId(),
+            CasinoOpeningSnapshotPacket::class.java,
+            CasinoOpeningSnapshotPacket::encode,
+            CasinoOpeningSnapshotPacket::decode,
+            CasinoOpeningSnapshotPacket::handle,
+        )
+        CHANNEL.registerMessage(
+            nextId(),
+            CasinoOpeningClearPacket::class.java,
+            CasinoOpeningClearPacket::encode,
+            CasinoOpeningClearPacket::decode,
+            CasinoOpeningClearPacket::handle,
         )
     }
 

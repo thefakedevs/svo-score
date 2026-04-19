@@ -11,6 +11,12 @@ import java.net.URLEncoder
 import java.time.Instant
 import kotlin.text.Charsets.UTF_8
 import kotlinx.coroutines.withContext
+import net.minecraft.network.chat.Component
+import net.minecraft.resources.ResourceLocation
+import net.minecraft.world.item.ItemStack
+import net.minecraft.world.item.Items
+import net.minecraftforge.registries.ForgeRegistries
+import ru.lavafrai.svogame.score.items.NetworkAssetIconItem
 
 object BackendLootboxService {
     private val logger = LogUtils.getLogger()
@@ -50,6 +56,23 @@ object BackendLootboxService {
         val totalWeight: Long,
     )
 
+    data class BackendOpenResult(
+        val feed: List<BackendLootboxReward>,
+        val winnerIndex: Int,
+        val selectedReward: BackendLootboxReward,
+        val reward: BackendLootboxReward,
+        val wasCompensated: Boolean,
+    )
+
+    data class BackendLootboxReward(
+        val assetKey: String,
+        val displayName: String,
+        val title: String,
+        val ownershipModel: String,
+        val amount: Int?,
+        val durationSeconds: Long?,
+    )
+
     private data class BackendLootboxDefinition(
         val id: String,
         val assetDefinitionId: String,
@@ -72,6 +95,7 @@ object BackendLootboxService {
         }
         return runCatching {
             refreshLootboxDefinitionsIfExpired(settings)
+            BackendInventoryService.ensureAssetDefinitionsLoaded()
             val userId = BackendInventoryService.userId(player)
             logger.info(
                 "Loading backend lootbox inventory for player '{}' ({}) as backend user '{}'",
@@ -189,6 +213,65 @@ object BackendLootboxService {
         }
     }
 
+    suspend fun openLootbox(player: ServerPlayer, assetKey: String, feedLength: Int = 48): Result<BackendOpenResult> {
+        val settings = SvoShopCommonConfig.backendSnapshot()
+        if (!settings.isEnabled()) {
+            return Result.failure(IllegalStateException("Backend lootbox integration is disabled"))
+        }
+        return runCatching {
+            refreshLootboxDefinitionsIfExpired(settings)
+            val userId = BackendInventoryService.userId(player)
+            val response = requestJson(
+                settings = settings,
+                method = "POST",
+                path = "/api/admin/users/${path(userId)}/lootboxes/${path(assetKey)}/open",
+                query = linkedMapOf(
+                    "feedLength" to feedLength.toString(),
+                    "locale" to "ru",
+                ),
+            )
+            val result = parseOpenResult(response)
+            logger.info(
+                "Opened backend lootbox '{}' for user '{}': winnerIndex={}, selected='{}', compensated={}",
+                assetKey,
+                userId,
+                result.winnerIndex,
+                result.selectedReward.displayName,
+                result.wasCompensated,
+            )
+            result
+        }
+    }
+
+    fun rewardIcon(assetKey: String, displayName: String, assetDefinitionId: String? = null): ItemStack {
+        val definition = assetDefinitionByKey(assetKey)
+        val fallbackId = ForgeRegistries.ITEMS.getKey(Items.PAPER) ?: ResourceLocation("minecraft", "paper")
+        val assetId = assetDefinitionId?.takeIf { it.isNotBlank() }
+            ?: definition?.assetDefinitionId?.takeIf { it.isNotBlank() }
+            ?: BackendInventoryService.assetDefinitionIdByKey(assetKey).orEmpty()
+        if (assetId.isBlank()) {
+            logger.warn("Could not resolve asset definition id for reward '{}'/ '{}'; using paper icon", displayName, assetKey)
+            return ItemStack(Items.PAPER).apply {
+                hoverName = Component.literal(displayName)
+            }
+        }
+        return NetworkAssetIconItem.createStack(
+            assetId = assetId,
+            imageUrl = BackendAssetImageService.getPublicImageUrl(assetId),
+            fallbackItemId = fallbackId,
+            fallbackName = Component.literal(displayName),
+            cacheTtlSeconds = SvoShopCommonConfig.backendSnapshot().assetImageRefreshIntervalSeconds,
+        ).apply {
+            hoverName = Component.literal(displayName)
+        }
+    }
+
+    fun rewardDisplayName(assetKey: String): String {
+        return assetDefinitionByKey(assetKey)?.displayName?.takeIf { it.isNotBlank() }
+            ?: BackendInventoryService.assetDisplayNameByKey(assetKey)?.takeIf { it.isNotBlank() }
+            ?: assetKey
+    }
+
     private suspend fun refreshLootboxDefinitionsIfExpired(settings: BackendSettings) {
         val refreshIntervalMillis = settings.assetRefreshIntervalSeconds.coerceAtLeast(10) * 1000L
         if (lootboxesByAssetKey.isEmpty() || Instant.now().toEpochMilli() - lastLootboxRefreshMillis >= refreshIntervalMillis) {
@@ -224,11 +307,22 @@ object BackendLootboxService {
     }
 
     private suspend fun getJson(settings: BackendSettings, path: String): JsonObject {
-        val url = settings.baseUrl + path
-        logger.info("Backend lootbox request: GET {}", url)
+        return requestJson(settings, "GET", path)
+    }
+
+    private suspend fun requestJson(
+        settings: BackendSettings,
+        method: String,
+        path: String,
+        query: Map<String, String> = emptyMap(),
+    ): JsonObject {
+        val url = settings.baseUrl + path + if (query.isEmpty()) "" else query.entries.joinToString("&", prefix = "?") { (key, value) ->
+            "${queryValue(key)}=${queryValue(value)}"
+        }
+        logger.info("Backend lootbox request: {} {}", method, url)
         val response = withContext(NetworkDispatchers.dispatcher) {
             NetworkHttpClient.request(
-                method = "GET",
+                method = method,
                 url = url,
                 headers = mapOf(
                     "Authorization" to "Bearer ${settings.token}",
@@ -248,6 +342,8 @@ object BackendLootboxService {
     }
 
     private fun path(value: String): String = URLEncoder.encode(value, UTF_8).replace("+", "%20")
+
+    private fun queryValue(value: String): String = URLEncoder.encode(value, UTF_8).replace("+", "%20")
 
     private fun JsonObject.asArrayObjects(): List<JsonObject> {
         val array = get("items") as? JsonArray ?: return emptyList()
@@ -292,5 +388,33 @@ object BackendLootboxService {
     private fun JsonObject.boolean(name: String): Boolean? {
         val value = get(name) ?: return null
         return if (value.isJsonPrimitive && value.asJsonPrimitive.isBoolean) value.asBoolean else null
+    }
+
+    private fun assetDefinitionByKey(assetKey: String): BackendLootboxDefinition? {
+        return lootboxesByAssetKey[assetKey]
+            ?: lootboxesByAssetDefinitionId.values.firstOrNull { it.assetKey == assetKey }
+    }
+
+    private fun parseOpenResult(json: JsonObject): BackendOpenResult {
+        return BackendOpenResult(
+            feed = json.objArray("feed").map(::parseReward),
+            winnerIndex = json.int("winnerIndex"),
+            selectedReward = parseReward(json.child("selectedReward") ?: JsonObject()),
+            reward = parseReward(json.child("reward") ?: JsonObject()),
+            wasCompensated = json.boolean("wasCompensated") ?: false,
+        )
+    }
+
+    private fun parseReward(json: JsonObject): BackendLootboxReward {
+        val assetKey = json.string("assetKey") ?: ""
+        val displayName = json.string("displayName") ?: json.string("title") ?: rewardDisplayName(assetKey)
+        return BackendLootboxReward(
+            assetKey = assetKey,
+            displayName = displayName,
+            title = json.string("title") ?: displayName,
+            ownershipModel = json.string("ownershipModel") ?: "",
+            amount = json.intOrNull("amount"),
+            durationSeconds = json.longOrNull("durationSeconds"),
+        )
     }
 }

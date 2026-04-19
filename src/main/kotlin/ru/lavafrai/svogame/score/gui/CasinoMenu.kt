@@ -16,6 +16,7 @@ import ru.lavafrai.svogame.score.blocks.CasinoBlockEntity
 import ru.lavafrai.svogame.score.network.SvoShopNetwork
 import ru.lavafrai.svogame.score.network.packets.CasinoSnapshotPacket
 import ru.lavafrai.svogame.score.shop.CasinoLootboxEntrySnapshot
+import ru.lavafrai.svogame.score.shop.CasinoOpeningService
 import ru.lavafrai.svogame.score.shop.CasinoSessionService
 import ru.lavafrai.svogame.score.shop.CasinoSnapshot
 import ru.lavafrai.svogame.score.shop.CasinoView
@@ -89,7 +90,15 @@ class CasinoMenu(
     }
 
     fun handleOpenAction() {
-        sendSnapshot(snapshot)
+        val serverPlayer = player as? ServerPlayer ?: return
+        val context = CasinoSessionService.getOpeningContext(serverPlayer) ?: return
+        CasinoOpeningService.startOpening(
+            player = serverPlayer,
+            level = serverPlayer.serverLevel(),
+            pos = blockEntity.blockPos,
+            lootbox = context.lootbox,
+            knownDrops = context.drops,
+        )
     }
 
     override fun clicked(slotId: Int, button: Int, clickType: ClickType, clickPlayer: Player) {

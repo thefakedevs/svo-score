@@ -27,6 +27,7 @@ import net.minecraft.world.phys.shapes.Shapes
 import net.minecraft.world.phys.shapes.VoxelShape
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraftforge.network.NetworkHooks
+import ru.lavafrai.svogame.score.shop.CasinoOpeningService
 
 class CasinoBlock : Block(
     BlockBehaviour.Properties.of()
@@ -74,6 +75,10 @@ class CasinoBlock : Block(
         if (!level.isClientSide) {
             val blockEntity = level.getBlockEntity(pos)
             if (blockEntity is CasinoBlockEntity && player is ServerPlayer) {
+                if (CasinoOpeningService.isOpening(player.serverLevel(), pos)) {
+                    player.displayClientMessage(net.minecraft.network.chat.Component.literal("Casino is busy opening a case."), true)
+                    return InteractionResult.SUCCESS
+                }
                 NetworkHooks.openScreen(player, blockEntity as MenuProvider, pos)
             }
         }
