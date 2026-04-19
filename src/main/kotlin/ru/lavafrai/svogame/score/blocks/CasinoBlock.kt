@@ -38,9 +38,10 @@ class CasinoBlock : Block(
     companion object {
         val FACING: DirectionProperty = BlockStateProperties.HORIZONTAL_FACING
 
-        private val SHAPE = Shapes.or(
-            Shapes.box(0.1, 0.0, 0.2, 0.9, 1.5, 1.0),
-        )
+        private val SHAPE_FRONT_N = Shapes.box(0.1, 0.0, 0.2, 0.9, 1.5, 1.0)
+        private val SHAPE_FRONT_S = Shapes.box(0.1, 0.0, 0.0, 0.9, 1.5, 0.8)
+        private val SHAPE_FRONT_W = Shapes.box(0.2, 0.0, 0.1, 1.0, 1.5, 0.9)
+        private val SHAPE_FRONT_E = Shapes.box(0.0, 0.0, 0.1, 0.8, 1.5, 0.9)
     }
 
     init {
@@ -50,7 +51,7 @@ class CasinoBlock : Block(
     override fun newBlockEntity(pos: BlockPos, state: BlockState): BlockEntity = CasinoBlockEntity(pos, state)
 
     override fun getStateForPlacement(context: BlockPlaceContext): BlockState {
-        return defaultBlockState().setValue(FACING, context.horizontalDirection)
+        return defaultBlockState().setValue(FACING, context.horizontalDirection.opposite)
     }
 
     @Suppress("DEPRECATION")
@@ -76,7 +77,7 @@ class CasinoBlock : Block(
             val blockEntity = level.getBlockEntity(pos)
             if (blockEntity is CasinoBlockEntity && player is ServerPlayer) {
                 if (CasinoOpeningService.isOpening(player.serverLevel(), pos)) {
-                    player.displayClientMessage(net.minecraft.network.chat.Component.literal("Casino is busy opening a case."), true)
+                    player.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.svoshop.casino.busy_opening"), true)
                     return InteractionResult.SUCCESS
                 }
                 NetworkHooks.openScreen(player, blockEntity as MenuProvider, pos)
@@ -91,6 +92,12 @@ class CasinoBlock : Block(
 
     @Suppress("DEPRECATION")
     override fun getShape(state: BlockState, level: BlockGetter, pos: BlockPos, context: CollisionContext): VoxelShape {
-        return SHAPE
+        return when (state.getValue(FACING)) {
+            Direction.NORTH -> SHAPE_FRONT_N
+            Direction.SOUTH -> SHAPE_FRONT_S
+            Direction.WEST -> SHAPE_FRONT_W
+            Direction.EAST -> SHAPE_FRONT_E
+            else -> SHAPE_FRONT_N
+        }
     }
 }

@@ -81,6 +81,22 @@ object SvoShopCommonConfig {
         builder.pop()
     }
 
+    private val casinoSection = builder
+        .comment("Casino lootbox opening animation settings")
+        .push("casino")
+
+    val casinoOpeningStopDurationSeconds: ForgeConfigSpec.IntValue = casinoSection
+        .comment("How long the lootbox reel slows down before revealing the reward")
+        .defineInRange("openingStopDurationSeconds", 30, 1, 300)
+
+    val casinoOpeningFeedLength: ForgeConfigSpec.IntValue = casinoSection
+        .comment("How many feed entries are requested from the backend for one opening animation")
+        .defineInRange("openingFeedLength", 180, 5, 1000)
+
+    init {
+        builder.pop()
+    }
+
     val SPEC: ForgeConfigSpec = builder.build()
 
     fun snapshot(): S3Settings {
@@ -105,6 +121,13 @@ object SvoShopCommonConfig {
             kitsTabName = backendKitsTabName.get().trim().ifBlank { "Kits" },
             kitsTabIcon = backendKitsTabIcon.get().trim().ifBlank { "minecraft:ender_chest" },
             kitsDisplayItem = backendKitsDisplayItem.get().trim().ifBlank { "minecraft:chest" },
+        )
+    }
+
+    fun casinoSnapshot(): CasinoSettings {
+        return CasinoSettings(
+            openingStopDurationMillis = casinoOpeningStopDurationSeconds.get().toLong() * 1000L,
+            openingFeedLength = casinoOpeningFeedLength.get(),
         )
     }
 }
@@ -141,3 +164,8 @@ data class BackendSettings(
         return baseUrl.isNotBlank() && token.isNotBlank()
     }
 }
+
+data class CasinoSettings(
+    val openingStopDurationMillis: Long,
+    val openingFeedLength: Int,
+)

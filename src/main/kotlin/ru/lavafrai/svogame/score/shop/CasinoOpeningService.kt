@@ -16,7 +16,10 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import ru.lavafrai.svogame.score.network.SvoShopNetwork
 import ru.lavafrai.svogame.score.network.packets.CasinoOpeningClearPacket
+import ru.lavafrai.svogame.score.network.packets.CasinoOpeningLookPacket
 import ru.lavafrai.svogame.score.network.packets.CasinoOpeningSnapshotPacket
+import ru.lavafrai.svogame.score.config.SvoShopCommonConfig
+import net.minecraft.world.phys.Vec3
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.max
@@ -25,13 +28,11 @@ import kotlinx.coroutines.launch
 object CasinoOpeningService {
     private const val SYNC_RADIUS = 64.0
     private const val INITIAL_REEL_SIZE = 36
-    private const val BACKEND_FEED_SIZE = 48
     private const val WAIT_MIN_MILLIS = 1_500L
-    private const val STOP_DURATION_MILLIS = 5_500L
     private const val REVEAL_DURATION_MILLIS = 3_000L
     private const val FADE_DURATION_MILLIS = 1_500L
-    private const val FINAL_REEL_SIZE = 48
     private const val SYNC_INTERVAL_MILLIS = 1_000L
+    private const val HOLOGRAM_ANCHOR_Y = 3.35
     private val logger = LogUtils.getLogger()
     private val sessions = ConcurrentHashMap<CasinoBlockKey, OpeningSession>()
 
@@ -56,6 +57,7 @@ object CasinoOpeningService {
             startedAtMillis = now,
             resultAtMillis = 0L,
             revealAtMillis = 0L,
+            stopDurationMillis = SvoShopCommonConfig.casinoSnapshot().openingStopDurationMillis,
             fadeAtMillis = 0L,
             endsAtMillis = 0L,
             version = 1L,
@@ -66,15 +68,17 @@ object CasinoOpeningService {
             lastSyncMillis = 0L,
         )
         if (sessions.putIfAbsent(key, session) != null) {
-            player.displayClientMessage(Component.literal("Casino is already opening a case.").withStyle(ChatFormatting.RED), true)
+            player.displayClientMessage(Component.translatable("message.svoshop.casino.busy_opening").withStyle(ChatFormatting.RED), true)
             return false
         }
 
         player.closeContainer()
+        SvoShopNetwork.sendToPlayer(player, CasinoOpeningLookPacket(hologramTarget(pos)))
         broadcast(level.server, session)
 
+        val casinoSettings = SvoShopCommonConfig.casinoSnapshot()
         NetworkDispatchers.scope.launch {
-            val openResult = BackendLootboxService.openLootbox(player, lootbox.assetKey, BACKEND_FEED_SIZE)
+            val openResult = BackendLootboxService.openLootbox(player, lootbox.assetKey, casinoSettings.openingFeedLength)
             player.server.execute {
                 val current = sessions[key] ?: return@execute
                 if (openResult.isFailure) {
@@ -82,13 +86,16 @@ object CasinoOpeningService {
                     sessions.remove(key)
                     sendClear(level.server, current)
                     player.displayClientMessage(
-                        Component.literal("Failed to open lootbox: ${openResult.exceptionOrNull()?.message ?: "unknown error"}").withStyle(ChatFormatting.RED),
+                        Component.translatable(
+                            "message.svoshop.casino.open_failed",
+                            openResult.exceptionOrNull()?.message ?: "unknown error",
+                        ).withStyle(ChatFormatting.RED),
                         false,
                     )
                     return@execute
                 }
 
-                applyResult(level.server, current, openResult.getOrThrow())
+                applyResult(level.server, current, openResult.getOrThrow(), casinoSettings.openingStopDurationMillis)
             }
         }
 
@@ -119,16 +126,22 @@ object CasinoOpeningService {
         }
     }
 
-    private fun applyResult(server: MinecraftServer, session: OpeningSession, result: BackendLootboxService.BackendOpenResult) {
+    private fun applyResult(
+        server: MinecraftServer,
+        session: OpeningSession,
+        result: BackendLootboxService.BackendOpenResult,
+        stopDurationMillis: Long,
+    ) {
         val now = System.currentTimeMillis()
         val resultAt = max(now, session.startedAtMillis + WAIT_MIN_MILLIS)
-        val revealAt = resultAt + STOP_DURATION_MILLIS
+        val revealAt = resultAt + stopDurationMillis
         val fadeAt = revealAt + REVEAL_DURATION_MILLIS
         val endsAt = fadeAt + FADE_DURATION_MILLIS
         val reel = finalReel(result)
 
         session.resultAtMillis = resultAt
         session.revealAtMillis = revealAt
+        session.stopDurationMillis = stopDurationMillis
         session.fadeAtMillis = fadeAt
         session.endsAtMillis = endsAt
         session.phase = CasinoOpeningPhase.STOPPING
@@ -167,7 +180,8 @@ object CasinoOpeningService {
             )
         }.toMutableList()
 
-        while (feed.size < FINAL_REEL_SIZE) {
+        val minimumSize = max(result.winnerIndex + 1, result.feed.size).coerceAtLeast(1)
+        while (feed.size < minimumSize) {
             val next = source[feed.size % source.size]
             feed += CasinoOpeningReelItem(
                 icon = BackendLootboxService.rewardIcon(next.assetKey, next.displayName),
@@ -187,21 +201,40 @@ object CasinoOpeningService {
         val selected = result.selectedReward
         val granted = result.reward
         val duplicateText = if (result.wasCompensated) {
-            Component.literal("Duplicate reward").withStyle(ChatFormatting.YELLOW)
+            Component.translatable("gui.svoshop.casino.opening.duplicate")
         } else {
             null
         }
         val compensationText = if (result.wasCompensated) {
-            Component.literal("Compensation: ${granted.displayName}${granted.amount?.let { " x$it" } ?: ""}").withStyle(ChatFormatting.GREEN)
+            granted.amount?.let {
+                Component.translatable("gui.svoshop.casino.opening.compensation.amount", granted.displayName, it)
+            } ?: Component.translatable("gui.svoshop.casino.opening.compensation", granted.displayName)
         } else {
             null
         }
         return CasinoOpeningResultDisplay(
             icon = BackendLootboxService.rewardIcon(selected.assetKey, selected.displayName),
-            name = Component.literal(selected.displayName),
+            name = resultDisplayName(result),
+            rarity = selected.rarity,
             duplicateText = duplicateText,
             compensationText = compensationText,
         )
+    }
+
+    private fun resultDisplayName(result: BackendLootboxService.BackendOpenResult): Component {
+        val selected = result.selectedReward
+        val granted = result.reward
+        val amountSource = if (!result.wasCompensated && granted.assetKey == selected.assetKey) granted else selected
+        val amount = amountSource.amount ?: selected.amount
+        val ownershipModel = amountSource.ownershipModel.ifBlank { selected.ownershipModel }
+        if (ownershipModel == "stackable" && amount != null) {
+            return Component.literal("${selected.displayName} x$amount")
+        }
+        return Component.literal(selected.displayName)
+    }
+
+    private fun hologramTarget(pos: BlockPos): Vec3 {
+        return Vec3(pos.x + 0.5, pos.y + HOLOGRAM_ANCHOR_Y, pos.z + 0.5)
     }
 
     private fun broadcast(server: MinecraftServer, session: OpeningSession) {
@@ -266,6 +299,7 @@ object CasinoOpeningService {
         val startedAtMillis: Long,
         var resultAtMillis: Long,
         var revealAtMillis: Long,
+        var stopDurationMillis: Long,
         var fadeAtMillis: Long,
         var endsAtMillis: Long,
         var version: Long,
@@ -286,6 +320,7 @@ object CasinoOpeningService {
                 startedAtMillis = startedAtMillis,
                 resultAtMillis = resultAtMillis,
                 revealAtMillis = revealAtMillis,
+                stopDurationMillis = stopDurationMillis,
                 fadeAtMillis = fadeAtMillis,
                 endsAtMillis = endsAtMillis,
                 reelItems = reelItems,

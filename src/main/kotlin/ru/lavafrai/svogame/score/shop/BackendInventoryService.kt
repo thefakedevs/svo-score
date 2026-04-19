@@ -40,6 +40,7 @@ object BackendInventoryService {
         val description: String?,
         val assetKind: String?,
         val ownershipModel: String?,
+        val rarity: String?,
         val isActive: Boolean,
         val metadata: JsonObject?,
     ) {
@@ -152,6 +153,10 @@ object BackendInventoryService {
 
     fun assetDisplayNameByKey(assetKey: String): String? {
         return assetDefinitionsByKey[assetKey]?.displayName
+    }
+
+    fun assetRarityByKey(assetKey: String): String? {
+        return assetDefinitionsByKey[assetKey]?.rarity
     }
 
     suspend fun consumeKit(player: ServerPlayer, assetKey: String): Result<Unit> {
@@ -313,6 +318,7 @@ object BackendInventoryService {
             description = json.string("description"),
             assetKind = json.string("assetKind") ?: json.string("asset_kind") ?: json.string("type"),
             ownershipModel = json.string("ownershipModel") ?: json.string("ownership_model"),
+            rarity = json.string("rarity"),
             isActive = json.boolean("isActive") ?: json.boolean("is_active") ?: false,
             metadata = json.child("metadata"),
         )

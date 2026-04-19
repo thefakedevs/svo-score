@@ -15,6 +15,7 @@ data class CasinoOpeningSnapshot(
     val startedAtMillis: Long,
     val resultAtMillis: Long,
     val revealAtMillis: Long,
+    val stopDurationMillis: Long,
     val fadeAtMillis: Long,
     val endsAtMillis: Long,
     val reelItems: List<CasinoOpeningReelItem>,
@@ -37,6 +38,7 @@ data class CasinoOpeningReelItem(
 data class CasinoOpeningResultDisplay(
     val icon: ItemStack,
     val name: Component,
+    val rarity: String?,
     val duplicateText: Component?,
     val compensationText: Component?,
 )

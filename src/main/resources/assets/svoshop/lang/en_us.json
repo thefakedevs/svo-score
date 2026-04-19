@@ -83,5 +83,14 @@
   "gui.svoshop.casino.duration.hours": "%s h",
   "gui.svoshop.casino.duration.days": "%s d",
   "gui.svoshop.casino.duration.months": "%s mo",
-  "gui.svoshop.casino.duration.years": "%s y"
+  "gui.svoshop.casino.duration.years": "%s y",
+  "gui.svoshop.casino.opening.title": "%s opens a case",
+  "gui.svoshop.casino.opening.duplicate": "Duplicate reward",
+  "gui.svoshop.casino.opening.compensation": "Compensation: %s",
+  "gui.svoshop.casino.opening.compensation.amount": "Compensation: %s x%s",
+  "gui.svoshop.casino.opening.rarity.common": "Common",
+  "gui.svoshop.casino.opening.rarity.rare": "Rare",
+  "gui.svoshop.casino.opening.rarity.legendary": "Legendary",
+  "message.svoshop.casino.busy_opening": "Casino is already opening a case.",
+  "message.svoshop.casino.open_failed": "Failed to open lootbox: %s"
 }

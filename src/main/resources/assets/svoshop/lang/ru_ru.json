@@ -1,6 +1,7 @@
 {
   "block.svoshop.svo_shop": "Магазин SVO",
-  "block.svoshop.casino": "Casino",
+  "block.svoshop.casino": "Казино",
+  "item.svoshop.asset_icon": "Иконка ассета",
   "item_group.svoshop.svo_tab": "SvoShop",
   "gui.svoshop.shop.balance": "Баланс: %s",
   "gui.svoshop.shop.price": "Цена: %s",
@@ -82,5 +83,14 @@
   "gui.svoshop.casino.duration.hours": "%s ч",
   "gui.svoshop.casino.duration.days": "%s д",
   "gui.svoshop.casino.duration.months": "%s мес",
-  "gui.svoshop.casino.duration.years": "%s г"
+  "gui.svoshop.casino.duration.years": "%s г",
+  "gui.svoshop.casino.opening.title": "%s открывает кейс",
+  "gui.svoshop.casino.opening.duplicate": "Дубликат награды",
+  "gui.svoshop.casino.opening.compensation": "Компенсация: %s",
+  "gui.svoshop.casino.opening.compensation.amount": "Компенсация: %s x%s",
+  "gui.svoshop.casino.opening.rarity.common": "Обычный",
+  "gui.svoshop.casino.opening.rarity.rare": "Редкий",
+  "gui.svoshop.casino.opening.rarity.legendary": "Легендарный",
+  "message.svoshop.casino.busy_opening": "Казино уже открывает кейс.",
+  "message.svoshop.casino.open_failed": "Не удалось открыть лутбокс: %s"
 }

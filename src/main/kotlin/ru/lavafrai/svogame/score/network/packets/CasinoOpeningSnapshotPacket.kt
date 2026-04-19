@@ -23,6 +23,7 @@ class CasinoOpeningSnapshotPacket(val snapshot: CasinoOpeningSnapshot) {
             buffer.writeLong(snapshot.startedAtMillis)
             buffer.writeLong(snapshot.resultAtMillis)
             buffer.writeLong(snapshot.revealAtMillis)
+            buffer.writeLong(snapshot.stopDurationMillis)
             buffer.writeLong(snapshot.fadeAtMillis)
             buffer.writeLong(snapshot.endsAtMillis)
             buffer.writeInt(snapshot.reelItems.size)
@@ -34,6 +35,7 @@ class CasinoOpeningSnapshotPacket(val snapshot: CasinoOpeningSnapshot) {
             buffer.writeNullable(snapshot.result) { buf, result ->
                 buf.writeItem(result.icon)
                 buf.writeComponent(result.name)
+                buf.writeNullable(result.rarity) { inner, value -> inner.writeUtf(value) }
                 buf.writeNullable(result.duplicateText) { inner, value -> inner.writeComponent(value) }
                 buf.writeNullable(result.compensationText) { inner, value -> inner.writeComponent(value) }
             }
@@ -49,6 +51,7 @@ class CasinoOpeningSnapshotPacket(val snapshot: CasinoOpeningSnapshot) {
             val startedAtMillis = buffer.readLong()
             val resultAtMillis = buffer.readLong()
             val revealAtMillis = buffer.readLong()
+            val stopDurationMillis = buffer.readLong()
             val fadeAtMillis = buffer.readLong()
             val endsAtMillis = buffer.readLong()
             val reelItems = buildList {
@@ -61,6 +64,7 @@ class CasinoOpeningSnapshotPacket(val snapshot: CasinoOpeningSnapshot) {
                 CasinoOpeningResultDisplay(
                     icon = buf.readItem(),
                     name = buf.readComponent(),
+                    rarity = buf.readNullable { inner -> inner.readUtf() },
                     duplicateText = buf.readNullable { inner -> inner.readComponent() },
                     compensationText = buf.readNullable { inner -> inner.readComponent() },
                 )
@@ -76,6 +80,7 @@ class CasinoOpeningSnapshotPacket(val snapshot: CasinoOpeningSnapshot) {
                     startedAtMillis = startedAtMillis,
                     resultAtMillis = resultAtMillis,
                     revealAtMillis = revealAtMillis,
+                    stopDurationMillis = stopDurationMillis,
                     fadeAtMillis = fadeAtMillis,
                     endsAtMillis = endsAtMillis,
                     reelItems = reelItems,

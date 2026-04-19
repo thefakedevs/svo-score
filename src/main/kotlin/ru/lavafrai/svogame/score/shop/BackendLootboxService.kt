@@ -71,6 +71,7 @@ object BackendLootboxService {
         val ownershipModel: String,
         val amount: Int?,
         val durationSeconds: Long?,
+        val rarity: String?,
     )
 
     private data class BackendLootboxDefinition(
@@ -232,11 +233,16 @@ object BackendLootboxService {
             )
             val result = parseOpenResult(response)
             logger.info(
-                "Opened backend lootbox '{}' for user '{}': winnerIndex={}, selected='{}', compensated={}",
+                "Opened backend lootbox '{}' for user '{}': winnerIndex={}, selected='{}'/{}/amount={}, reward='{}'/{}/amount={}, compensated={}",
                 assetKey,
                 userId,
                 result.winnerIndex,
                 result.selectedReward.displayName,
+                result.selectedReward.ownershipModel,
+                result.selectedReward.amount,
+                result.reward.displayName,
+                result.reward.ownershipModel,
+                result.reward.amount,
                 result.wasCompensated,
             )
             result
@@ -412,9 +418,28 @@ object BackendLootboxService {
             assetKey = assetKey,
             displayName = displayName,
             title = json.string("title") ?: displayName,
-            ownershipModel = json.string("ownershipModel") ?: "",
-            amount = json.intOrNull("amount"),
-            durationSeconds = json.longOrNull("durationSeconds"),
+            ownershipModel = json.string("ownershipModel")
+                ?: json.string("ownership_model")
+                ?: json.string("rewardOwnershipModel")
+                ?: "",
+            amount = json.intOrNull("amount")
+                ?: json.intOrNull("stackableAmount")
+                ?: json.intOrNull("grantedAmount"),
+            durationSeconds = json.longOrNull("durationSeconds")
+                ?: json.longOrNull("duration_seconds"),
+            rarity = normalizeRarity(
+                json.string("rarity")
+                    ?: json.string("assetRarity")
+                    ?: json.string("asset_rarity")
+                    ?: BackendInventoryService.assetRarityByKey(assetKey),
+            ),
         )
+    }
+
+    private fun normalizeRarity(value: String?): String? {
+        return when (value?.lowercase()) {
+            "common", "rare", "legendary" -> value.lowercase()
+            else -> null
+        }
     }
 }

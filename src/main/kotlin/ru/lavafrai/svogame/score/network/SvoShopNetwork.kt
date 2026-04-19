@@ -10,6 +10,7 @@ import net.minecraftforge.network.simple.SimpleChannel
 import ru.lavafrai.svogame.score.SvoShopMod
 import ru.lavafrai.svogame.score.network.packets.CasinoActionPacket
 import ru.lavafrai.svogame.score.network.packets.CasinoOpeningClearPacket
+import ru.lavafrai.svogame.score.network.packets.CasinoOpeningLookPacket
 import ru.lavafrai.svogame.score.network.packets.CasinoOpeningSnapshotPacket
 import ru.lavafrai.svogame.score.network.packets.CasinoSnapshotPacket
 import ru.lavafrai.svogame.score.network.packets.SvoShopActionPacket
@@ -78,6 +79,13 @@ object SvoShopNetwork {
             CasinoOpeningClearPacket::encode,
             CasinoOpeningClearPacket::decode,
             CasinoOpeningClearPacket::handle,
+        )
+        CHANNEL.registerMessage(
+            nextId(),
+            CasinoOpeningLookPacket::class.java,
+            CasinoOpeningLookPacket::encode,
+            CasinoOpeningLookPacket::decode,
+            CasinoOpeningLookPacket::handle,
         )
     }
 

@@ -1,6 +1,7 @@
 {
   "block.svoshop.svo_shop": "Крамниця SVO",
-  "block.svoshop.casino": "Casino",
+  "block.svoshop.casino": "Казино",
+  "item.svoshop.asset_icon": "Іконка асета",
   "item_group.svoshop.svo_tab": "SvoShop",
   "gui.svoshop.shop.balance": "Баланс: %s",
   "gui.svoshop.shop.price": "Ціна: %s",
@@ -82,5 +83,14 @@
   "gui.svoshop.casino.duration.hours": "%s год",
   "gui.svoshop.casino.duration.days": "%s д",
   "gui.svoshop.casino.duration.months": "%s міс",
-  "gui.svoshop.casino.duration.years": "%s р"
+  "gui.svoshop.casino.duration.years": "%s р",
+  "gui.svoshop.casino.opening.title": "%s відкриває кейс",
+  "gui.svoshop.casino.opening.duplicate": "Дублікат нагороди",
+  "gui.svoshop.casino.opening.compensation": "Компенсація: %s",
+  "gui.svoshop.casino.opening.compensation.amount": "Компенсація: %s x%s",
+  "gui.svoshop.casino.opening.rarity.common": "Звичайний",
+  "gui.svoshop.casino.opening.rarity.rare": "Рідкісний",
+  "gui.svoshop.casino.opening.rarity.legendary": "Легендарний",
+  "message.svoshop.casino.busy_opening": "Казино вже відкриває кейс.",
+  "message.svoshop.casino.open_failed": "Не вдалося відкрити лутбокс: %s"
 }
