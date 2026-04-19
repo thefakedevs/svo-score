@@ -9,13 +9,26 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.atomic.AtomicInteger
 
 object NetworkDispatchers {
+    private val modClassLoader = NetworkDispatchers::class.java.classLoader
     private val poolSize = (Runtime.getRuntime().availableProcessors() * 2)
         .coerceAtLeast(8)
         .coerceAtMost(32)
     private val threadCounter = AtomicInteger(1)
     val executor: ExecutorService = Executors.newFixedThreadPool(poolSize) { task ->
-        Thread(task, "svoshop-network-${threadCounter.getAndIncrement()}").apply {
+        Thread(
+            {
+                val previousClassLoader = Thread.currentThread().contextClassLoader
+                Thread.currentThread().contextClassLoader = modClassLoader
+                try {
+                    task.run()
+                } finally {
+                    Thread.currentThread().contextClassLoader = previousClassLoader
+                }
+            },
+            "svoshop-network-${threadCounter.getAndIncrement()}",
+        ).apply {
             isDaemon = true
+            contextClassLoader = modClassLoader
         }
     }
 
