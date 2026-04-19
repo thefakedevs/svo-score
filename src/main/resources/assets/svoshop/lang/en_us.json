@@ -1,6 +1,7 @@
 {
   "block.svoshop.svo_shop": "SVO Shop",
   "block.svoshop.casino": "Casino",
+  "item.svoshop.asset_icon": "Asset Icon",
   "item_group.svoshop.svo_tab": "SvoShop",
   "gui.svoshop.shop.balance": "Balance: %s",
   "gui.svoshop.shop.price": "Price: %s",

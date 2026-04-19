@@ -27,6 +27,7 @@ object BackendInventoryService {
         val amount: Int,
         val displayName: String,
         val description: String?,
+        val imageUrl: String?,
     )
 
     private data class BackendAssetDefinition(
@@ -68,6 +69,12 @@ object BackendInventoryService {
         return runCatching {
             refreshAssetsIfExpired(settings)
             val userId = userId(player)
+            logger.info(
+                "Loading backend kit inventory for player '{}' ({}) as backend user '{}'",
+                player.scoreboardName,
+                player.uuid,
+                userId,
+            )
             val inventory = getJson(settings, "/api/admin/users/${path(userId)}/inventory")
             val stackables = inventory.objArray("stackables")
                 .mapNotNull { stackable ->
@@ -77,22 +84,55 @@ object BackendInventoryService {
                     if (amount <= 0) return@mapNotNull null
                     RawStackable(assetKey = assetKey, assetDefinitionId = assetDefinitionId, amount = amount)
                 }
+            logger.info(
+                "Backend kit inventory for user '{}' returned {} positive stackables: {}",
+                userId,
+                stackables.size,
+                stackables.joinToString(", ") { "${it.assetKey}/${it.assetDefinitionId} x${it.amount}" },
+            )
 
             if (stackables.any { it.assetDefinitionId !in assetDefinitionsById }) {
+                logger.info(
+                    "Refreshing backend asset definitions because kit inventory has unknown definition ids: {}",
+                    stackables.filter { it.assetDefinitionId !in assetDefinitionsById }
+                        .joinToString(", ") { it.assetDefinitionId },
+                )
                 refreshAssetDefinitions(settings)
             }
 
-            stackables.mapNotNull { stackable ->
-                val definition = assetDefinitionsById[stackable.assetDefinitionId] ?: return@mapNotNull null
-                if (!definition.isStackableKit()) return@mapNotNull null
+            val kits = stackables.mapNotNull { stackable ->
+                val definition = assetDefinitionsById[stackable.assetDefinitionId]
+                if (definition == null) {
+                    logger.info(
+                        "Skipping backend kit stackable '{}': asset definition '{}' was not found",
+                        stackable.assetKey,
+                        stackable.assetDefinitionId,
+                    )
+                    return@mapNotNull null
+                }
+                if (!definition.isStackableKit()) {
+                    logger.info(
+                        "Skipping backend kit stackable '{}': definition id='{}', key='{}', kind='{}', ownership='{}', active={} is not a stackable kit",
+                        stackable.assetKey,
+                        definition.id,
+                        definition.key,
+                        definition.assetKind,
+                        definition.ownershipModel,
+                        definition.isActive,
+                    )
+                    return@mapNotNull null
+                }
                 BackendKitStack(
                     assetKey = stackable.assetKey,
                     assetDefinitionId = stackable.assetDefinitionId,
                     amount = stackable.amount,
                     displayName = definition.displayName.ifBlank { stackable.assetKey },
                     description = definition.description,
+                    imageUrl = BackendAssetImageService.getPublicImageUrl(stackable.assetDefinitionId),
                 )
             }.sortedBy { it.displayName }
+            logger.info("Backend kit inventory for user '{}' produced {} visible kit entries", userId, kits.size)
+            kits
         }
     }
 
@@ -164,6 +204,10 @@ object BackendInventoryService {
         assetDefinitionsById = result
         lastAssetRefreshMillis = Instant.now().toEpochMilli()
         logger.info("Loaded {} backend asset definitions for SvoShop", result.size)
+        logger.info(
+            "Backend asset definitions loaded for SvoShop: {}",
+            result.values.joinToString(", ") { "${it.key}/${it.id}[kind=${it.assetKind}, ownership=${it.ownershipModel}, active=${it.isActive}]" },
+        )
     }
 
     private suspend fun getJson(
@@ -185,9 +229,11 @@ object BackendInventoryService {
         query: Map<String, String> = emptyMap(),
         body: String = "",
     ) = withContext(NetworkDispatchers.dispatcher) {
+        val url = buildUrl(settings, path, query)
+        logger.info("Backend request: {} {}", method, url)
         NetworkHttpClient.request(
             method = method,
-            url = buildUrl(settings, path, query),
+            url = url,
             headers = mapOf(
                 "Authorization" to "Bearer ${settings.token}",
                 "Accept" to "application/json",

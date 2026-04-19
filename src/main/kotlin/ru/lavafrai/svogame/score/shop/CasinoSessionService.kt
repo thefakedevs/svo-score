@@ -7,10 +7,11 @@ import net.minecraft.nbt.StringTag
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.level.ServerPlayer
-import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraftforge.registries.ForgeRegistries
+import ru.lavafrai.svogame.score.config.SvoShopCommonConfig
+import ru.lavafrai.svogame.score.items.NetworkAssetIconItem
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.max
@@ -166,7 +167,7 @@ object CasinoSessionService {
     }
 
     private fun createEntrySnapshot(lootbox: BackendLootboxService.BackendOwnedLootbox): CasinoLootboxEntrySnapshot {
-        val icon = lootboxIcon(lootbox.displayName, lootbox.description, lootbox.amount)
+        val icon = lootboxIcon(lootbox)
         return CasinoLootboxEntrySnapshot(
             icon = icon,
             lootboxId = lootbox.lootboxId,
@@ -183,7 +184,7 @@ object CasinoSessionService {
         val fallback = session.lootboxes.firstOrNull { it.lootboxId == session.selectedLootboxId }
         val lootbox = detail?.lootbox ?: fallback ?: return null
         return CasinoLootboxDetailSnapshot(
-            icon = lootboxIcon(lootbox.displayName, lootbox.description, lootbox.amount),
+            icon = lootboxIcon(lootbox),
             lootboxId = lootbox.lootboxId,
             assetKey = lootbox.assetKey,
             name = Component.literal(lootbox.displayName),
@@ -194,7 +195,20 @@ object CasinoSessionService {
     }
 
     private fun createDropSnapshot(drop: BackendLootboxService.BackendLootboxDrop): CasinoLootboxDropSnapshot {
-        val icon = itemStack("minecraft:paper", Items.PAPER)
+        if (drop.rewardAssetDefinitionId.isBlank()) {
+            logger.warn(
+                "Creating casino drop snapshot for '{}' without rewardAssetDefinitionId; dynamic icon will use missing texture",
+                drop.rewardDisplayName,
+            )
+        }
+        val fallbackId = ForgeRegistries.ITEMS.getKey(Items.PAPER) ?: ResourceLocation("minecraft", "paper")
+        val icon = NetworkAssetIconItem.createStack(
+            assetId = drop.rewardAssetDefinitionId,
+            imageUrl = BackendAssetImageService.getPublicImageUrl(drop.rewardAssetDefinitionId),
+            fallbackItemId = fallbackId,
+            fallbackName = Component.literal(drop.rewardDisplayName),
+            cacheTtlSeconds = SvoShopCommonConfig.backendSnapshot().assetImageRefreshIntervalSeconds,
+        )
         icon.hoverName = Component.literal(drop.rewardDisplayName)
         val chance = if (drop.totalWeight > 0L) {
             val percent = drop.weight.toDouble() * 100.0 / drop.totalWeight.toDouble()
@@ -213,22 +227,25 @@ object CasinoSessionService {
         )
     }
 
-    private fun lootboxIcon(displayName: String, description: String?, amount: Int): ItemStack {
-        val icon = itemStack("minecraft:chest", Items.CHEST)
-        icon.hoverName = Component.literal(displayName)
+    private fun lootboxIcon(lootbox: BackendLootboxService.BackendOwnedLootbox): ItemStack {
+        val settings = SvoShopCommonConfig.backendSnapshot()
+        val fallbackId = ForgeRegistries.ITEMS.getKey(Items.CHEST) ?: ResourceLocation("minecraft", "chest")
+        val icon = NetworkAssetIconItem.createStack(
+            assetId = lootbox.assetDefinitionId,
+            imageUrl = lootbox.imageUrl,
+            fallbackItemId = fallbackId,
+            fallbackName = Component.literal(lootbox.displayName),
+            cacheTtlSeconds = settings.assetImageRefreshIntervalSeconds,
+        )
+        icon.hoverName = Component.literal(lootbox.displayName)
         applyLore(
             icon,
             buildList {
-                description?.takeIf { it.isNotBlank() }?.let { add(Component.literal(it).withStyle(ChatFormatting.GRAY)) }
-                add(Component.translatable("gui.svoshop.casino.available", amount).withStyle(ChatFormatting.GREEN))
+                lootbox.description?.takeIf { it.isNotBlank() }?.let { add(Component.literal(it).withStyle(ChatFormatting.GRAY)) }
+                add(Component.translatable("gui.svoshop.casino.available", lootbox.amount).withStyle(ChatFormatting.GREEN))
             },
         )
         return icon
-    }
-
-    private fun itemStack(itemId: String, fallback: Item): ItemStack {
-        val item = ForgeRegistries.ITEMS.getValue(ResourceLocation(itemId)) ?: fallback
-        return ItemStack(item)
     }
 
     private fun applyLore(stack: ItemStack, lines: List<Component>) {

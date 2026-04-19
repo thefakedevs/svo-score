@@ -16,6 +16,7 @@ import ru.lavafrai.svogame.score.economy.ShopProduct
 import ru.lavafrai.svogame.score.economy.ShopProductDisplay
 import ru.lavafrai.svogame.score.economy.ShopTab
 import ru.lavafrai.svogame.score.economy.ShopTabPlacement
+import ru.lavafrai.svogame.score.items.NetworkAssetIconItem
 
 object BackendKitCatalogProvider : SvoShopCatalogProvider {
     private val logger = LogUtils.getLogger()
@@ -37,9 +38,15 @@ object BackendKitCatalogProvider : SvoShopCatalogProvider {
             return emptyList()
         }
 
-        val displayItem = itemStack(settings.kitsDisplayItem, Items.CHEST)
+        val fallbackItemId = itemId(settings.kitsDisplayItem, Items.CHEST)
         val products = stacks.map { stack ->
-            val icon = displayItem.copy()
+            val icon = NetworkAssetIconItem.createStack(
+                assetId = stack.assetDefinitionId,
+                imageUrl = stack.imageUrl,
+                fallbackItemId = fallbackItemId,
+                fallbackName = Component.literal(stack.displayName),
+                cacheTtlSeconds = settings.assetImageRefreshIntervalSeconds,
+            )
             icon.setHoverName(Component.literal(stack.displayName))
             val description = buildList {
                 stack.description?.takeIf { it.isNotBlank() }?.let { add(Component.literal(it).withStyle(ChatFormatting.GRAY)) }
@@ -77,8 +84,15 @@ object BackendKitCatalogProvider : SvoShopCatalogProvider {
     }
 
     private fun itemStack(itemId: String, fallback: Item): ItemStack {
-        val item = ForgeRegistries.ITEMS.getValue(ResourceLocation(itemId)) ?: fallback
+        val item = ForgeRegistries.ITEMS.getValue(itemId(itemId, fallback)) ?: fallback
         return ItemStack(item)
+    }
+
+    private fun itemId(itemId: String, fallback: Item): ResourceLocation {
+        return runCatching { ResourceLocation(itemId) }.getOrNull()
+            ?.takeIf { ForgeRegistries.ITEMS.containsKey(it) }
+            ?: ForgeRegistries.ITEMS.getKey(fallback)
+            ?: ResourceLocation("minecraft", "chest")
     }
 
     private fun applyLore(stack: ItemStack, lines: List<Component>) {

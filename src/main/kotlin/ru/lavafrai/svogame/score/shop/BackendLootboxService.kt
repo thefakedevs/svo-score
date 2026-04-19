@@ -26,11 +26,13 @@ object BackendLootboxService {
 
     data class BackendOwnedLootbox(
         val lootboxId: String,
+        val assetDefinitionId: String,
         val assetKey: String,
         val displayName: String,
         val description: String?,
         val amount: Int,
         val isOpenable: Boolean,
+        val imageUrl: String?,
     )
 
     data class BackendLootboxDetail(
@@ -39,6 +41,7 @@ object BackendLootboxService {
     )
 
     data class BackendLootboxDrop(
+        val rewardAssetDefinitionId: String,
         val rewardAssetKey: String,
         val rewardDisplayName: String,
         val amount: Int?,
@@ -70,8 +73,14 @@ object BackendLootboxService {
         return runCatching {
             refreshLootboxDefinitionsIfExpired(settings)
             val userId = BackendInventoryService.userId(player)
+            logger.info(
+                "Loading backend lootbox inventory for player '{}' ({}) as backend user '{}'",
+                player.scoreboardName,
+                player.uuid,
+                userId,
+            )
             val inventory = getJson(settings, "/api/admin/users/${path(userId)}/inventory")
-            inventory.objArray("stackables")
+            val stackables = inventory.objArray("stackables")
                 .mapNotNull { stackable ->
                     val raw = RawStackable(
                         assetKey = stackable.string("assetKey") ?: return@mapNotNull null,
@@ -79,21 +88,43 @@ object BackendLootboxService {
                         amount = stackable.int("amount").coerceAtLeast(0),
                     )
                     if (raw.amount <= 0) return@mapNotNull null
+                    raw
+                }
+            logger.info(
+                "Backend lootbox inventory for user '{}' returned {} positive stackables: {}",
+                userId,
+                stackables.size,
+                stackables.joinToString(", ") { "${it.assetKey}/${it.assetDefinitionId} x${it.amount}" },
+            )
 
+            val lootboxes = stackables
+                .mapNotNull { raw ->
                     val definition = lootboxesByAssetDefinitionId[raw.assetDefinitionId]
                         ?: lootboxesByAssetKey[raw.assetKey]
-                        ?: return@mapNotNull null
+                    if (definition == null) {
+                        logger.info(
+                            "Skipping backend lootbox stackable '{}': no lootbox definition matched assetDefinitionId='{}' or assetKey='{}'",
+                            raw.assetKey,
+                            raw.assetDefinitionId,
+                            raw.assetKey,
+                        )
+                        return@mapNotNull null
+                    }
 
                     BackendOwnedLootbox(
                         lootboxId = definition.id,
+                        assetDefinitionId = definition.assetDefinitionId.ifBlank { raw.assetDefinitionId },
                         assetKey = definition.assetKey.ifBlank { raw.assetKey },
                         displayName = definition.displayName.ifBlank { raw.assetKey },
                         description = definition.description,
                         amount = raw.amount,
                         isOpenable = definition.isActive,
+                        imageUrl = BackendAssetImageService.getPublicImageUrl(raw.assetDefinitionId),
                     )
                 }
                 .sortedBy { it.displayName }
+            logger.info("Backend lootbox inventory for user '{}' produced {} visible lootbox entries", userId, lootboxes.size)
+            lootboxes
         }
     }
 
@@ -106,7 +137,7 @@ object BackendLootboxService {
             val response = getJson(settings, "/api/admin/lootboxes/${path(ownedLootbox.lootboxId)}")
             val definition = parseLootboxDefinition(response.child("definition") ?: JsonObject()) ?: BackendLootboxDefinition(
                 id = ownedLootbox.lootboxId,
-                assetDefinitionId = "",
+                assetDefinitionId = ownedLootbox.assetDefinitionId,
                 assetKey = ownedLootbox.assetKey,
                 displayName = ownedLootbox.displayName,
                 description = ownedLootbox.description,
@@ -117,6 +148,11 @@ object BackendLootboxService {
                 .sortedWith(compareBy<JsonObject> { it.int("sortOrder") }.thenBy { it.string("rewardAssetDisplayName") ?: "" })
                 .map { drop ->
                     BackendLootboxDrop(
+                        rewardAssetDefinitionId = drop.string("rewardAssetDefinitionId")
+                            ?: drop.string("reward_asset_definition_id")
+                            ?: drop.string("assetDefinitionId")
+                            ?: drop.string("asset_definition_id")
+                            ?: "",
                         rewardAssetKey = drop.string("rewardAssetKey") ?: "",
                         rewardDisplayName = drop.string("rewardAssetDisplayName") ?: drop.string("rewardAssetKey") ?: "",
                         amount = drop.intOrNull("amount"),
@@ -125,13 +161,28 @@ object BackendLootboxService {
                         totalWeight = drop.long("totalWeight").coerceAtLeast(0L),
                     )
                 }
+            logger.info(
+                "Loaded {} active drops for lootbox '{}': {}",
+                drops.size,
+                ownedLootbox.lootboxId,
+                drops.joinToString(", ") { "${it.rewardDisplayName}/${it.rewardAssetKey}/${it.rewardAssetDefinitionId}" },
+            )
+            drops.filter { it.rewardAssetDefinitionId.isBlank() }.forEach { drop ->
+                logger.warn(
+                    "Lootbox '{}' drop '{}' has blank rewardAssetDefinitionId; icon image cannot be requested",
+                    ownedLootbox.lootboxId,
+                    drop.rewardDisplayName,
+                )
+            }
 
             BackendLootboxDetail(
                 lootbox = ownedLootbox.copy(
+                    assetDefinitionId = definition.assetDefinitionId.ifBlank { ownedLootbox.assetDefinitionId },
                     assetKey = definition.assetKey.ifBlank { ownedLootbox.assetKey },
                     displayName = definition.displayName.ifBlank { ownedLootbox.displayName },
                     description = definition.description ?: ownedLootbox.description,
                     isOpenable = definition.isActive,
+                    imageUrl = BackendAssetImageService.getPublicImageUrl(definition.assetDefinitionId.ifBlank { ownedLootbox.assetDefinitionId }),
                 ),
                 drops = drops,
             )
@@ -154,6 +205,10 @@ object BackendLootboxService {
         lootboxesByAssetDefinitionId = definitions.associateBy { it.assetDefinitionId }
         lastLootboxRefreshMillis = Instant.now().toEpochMilli()
         logger.info("Loaded {} backend lootbox definitions for SvoShop", definitions.size)
+        logger.info(
+            "Backend lootbox definitions loaded for SvoShop: {}",
+            definitions.joinToString(", ") { "${it.assetKey}/${it.assetDefinitionId}[lootbox=${it.id}, active=${it.isActive}]" },
+        )
     }
 
     private fun parseLootboxDefinition(json: JsonObject): BackendLootboxDefinition? {
@@ -169,10 +224,12 @@ object BackendLootboxService {
     }
 
     private suspend fun getJson(settings: BackendSettings, path: String): JsonObject {
+        val url = settings.baseUrl + path
+        logger.info("Backend lootbox request: GET {}", url)
         val response = withContext(NetworkDispatchers.dispatcher) {
             NetworkHttpClient.request(
                 method = "GET",
-                url = settings.baseUrl + path,
+                url = url,
                 headers = mapOf(
                     "Authorization" to "Bearer ${settings.token}",
                     "Accept" to "application/json",

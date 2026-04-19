@@ -61,6 +61,10 @@ object SvoShopCommonConfig {
         .comment("How often backend asset definitions cache is refreshed")
         .defineInRange("assetRefreshIntervalSeconds", 300, 10, 86400)
 
+    val backendAssetImageRefreshIntervalSeconds: ForgeConfigSpec.IntValue = backendSection
+        .comment("How often backend asset image links are refreshed")
+        .defineInRange("assetImageRefreshIntervalSeconds", 300, 10, 86400)
+
     val backendKitsTabName: ForgeConfigSpec.ConfigValue<String> = backendSection
         .comment("Shop tab title for backend-provided S3 kits")
         .define("kitsTabName", "Kits")
@@ -97,6 +101,7 @@ object SvoShopCommonConfig {
             userIdSource = backendUserIdSource.get().trim().lowercase(),
             refreshIntervalSeconds = backendRefreshIntervalSeconds.get(),
             assetRefreshIntervalSeconds = backendAssetRefreshIntervalSeconds.get(),
+            assetImageRefreshIntervalSeconds = backendAssetImageRefreshIntervalSeconds.get(),
             kitsTabName = backendKitsTabName.get().trim().ifBlank { "Kits" },
             kitsTabIcon = backendKitsTabIcon.get().trim().ifBlank { "minecraft:ender_chest" },
             kitsDisplayItem = backendKitsDisplayItem.get().trim().ifBlank { "minecraft:chest" },
@@ -127,6 +132,7 @@ data class BackendSettings(
     val userIdSource: String,
     val refreshIntervalSeconds: Int,
     val assetRefreshIntervalSeconds: Int,
+    val assetImageRefreshIntervalSeconds: Int,
     val kitsTabName: String,
     val kitsTabIcon: String,
     val kitsDisplayItem: String,

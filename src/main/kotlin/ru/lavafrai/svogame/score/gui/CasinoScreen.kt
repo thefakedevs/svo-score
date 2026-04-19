@@ -1,6 +1,7 @@
 package ru.lavafrai.svogame.score.gui
 
 import com.mojang.blaze3d.systems.RenderSystem
+import com.mojang.logging.LogUtils
 import net.minecraft.ChatFormatting
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
@@ -8,6 +9,9 @@ import net.minecraft.client.renderer.GameRenderer
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.player.Inventory
+import net.minecraft.world.item.ItemStack
+import ru.lavafrai.svogame.score.client.AssetIconGuiRenderer
+import ru.lavafrai.svogame.score.client.ClientAssetIconCache
 import ru.lavafrai.svogame.score.network.SvoShopNetwork
 import ru.lavafrai.svogame.score.network.packets.CasinoActionPacket
 import ru.lavafrai.svogame.score.shop.CasinoView
@@ -20,6 +24,7 @@ class CasinoScreen(
     title: Component,
 ) : AbstractContainerScreen<CasinoMenu>(menu, playerInventory, title) {
     private companion object {
+        val logger = LogUtils.getLogger()
         const val COLOR_DEFAULT = 0x404040
         const val COLOR_MUTED = 0x606060
         const val COLOR_HOVERED = 0xFF45A5FF.toInt()
@@ -39,6 +44,7 @@ class CasinoScreen(
         const val DETAIL_IMAGE_X = 8
         const val DETAIL_IMAGE_Y = 24
         const val DETAIL_IMAGE_SIZE = 48
+        const val DETAIL_ICON_SIZE = 32
         const val DETAIL_TITLE_X = 72
         const val DETAIL_TITLE_Y = 8
         const val DESCRIPTION_X = 72
@@ -58,6 +64,8 @@ class CasinoScreen(
     private var dropScrollOffset = 0
     private var lastSnapshotVersion = -1L
     private var lastDetailId = ""
+    private var lastPrefetchedDetailId = ""
+    private var lastPrefetchedVersion = -1L
 
     init {
         imageWidth = LIST_IMAGE_WIDTH
@@ -109,6 +117,7 @@ class CasinoScreen(
 
     private fun renderList(guiGraphics: GuiGraphics, mouseX: Int, mouseY: Int, partialTick: Float) {
         super.render(guiGraphics, mouseX, mouseY, partialTick)
+        renderAssetEntryIcons(guiGraphics)
         renderEntryCounts(guiGraphics)
         renderTooltip(guiGraphics, mouseX, mouseY)
         renderLoadingState(guiGraphics)
@@ -170,10 +179,10 @@ class CasinoScreen(
         if (detail == null) {
             return
         }
+        prefetchDetailIconsIfNeeded(detail)
         guiGraphics.drawString(font, Component.translatable("gui.svoshop.casino.available", detail.amount), 8, 74, COLOR_MUTED, false)
 
-
-        guiGraphics.renderItem(detail.icon, DETAIL_IMAGE_X + 15, DETAIL_IMAGE_Y + 15)
+        renderLargeDetailIcon(guiGraphics, detail.icon)
         guiGraphics.drawString(font, detail.name, DETAIL_TITLE_X, DETAIL_TITLE_Y, COLOR_DEFAULT, false)
         renderDescription(guiGraphics, detail.description)
         guiGraphics.drawString(font, Component.translatable("gui.svoshop.casino.drops"), DROP_AREA_X, 68, COLOR_DEFAULT, false)
@@ -319,13 +328,62 @@ class CasinoScreen(
         for (index in start until end) {
             val drop = drops[index]
             val localY = DROP_AREA_Y + (index - start) * DROP_ROW_HEIGHT
-            guiGraphics.renderItem(drop.icon, DROP_AREA_X, localY)
+            if (!AssetIconGuiRenderer.render(guiGraphics, drop.icon, DROP_AREA_X, localY)) {
+                guiGraphics.renderItem(drop.icon, DROP_AREA_X, localY)
+            }
             guiGraphics.drawString(font, ellipsize(drop.name.string, DROP_NAME_WIDTH), DROP_AREA_X + 20, localY + 1, COLOR_DEFAULT, false)
             val right = Component.literal("${drop.amountText.string} ${drop.chanceText.string}")
             guiGraphics.drawString(font, right, DROP_AREA_X + 20, localY + 10, COLOR_MUTED, false)
         }
         guiGraphics.disableScissor()
         renderDropScrollbar(guiGraphics, drops.size, visibleRows)
+    }
+
+    private fun prefetchDetailIconsIfNeeded(detail: ru.lavafrai.svogame.score.shop.CasinoLootboxDetailSnapshot) {
+        val snapshot = menu.currentSnapshot()
+        if (lastPrefetchedDetailId == detail.lootboxId && lastPrefetchedVersion == snapshot.version) {
+            return
+        }
+        lastPrefetchedDetailId = detail.lootboxId
+        lastPrefetchedVersion = snapshot.version
+        logger.info(
+            "Prefetching casino detail icons for lootbox '{}': case icon + {} drop icons",
+            detail.lootboxId,
+            detail.drops.size,
+        )
+        ClientAssetIconCache.prefetch(detail.icon)
+        detail.drops.forEach { drop -> ClientAssetIconCache.prefetch(drop.icon) }
+    }
+
+    private fun renderLargeDetailIcon(guiGraphics: GuiGraphics, icon: ItemStack) {
+        val x = DETAIL_IMAGE_X + (DETAIL_IMAGE_SIZE - DETAIL_ICON_SIZE) / 2
+        val y = DETAIL_IMAGE_Y + (DETAIL_IMAGE_SIZE - DETAIL_ICON_SIZE) / 2
+        if (AssetIconGuiRenderer.render(guiGraphics, icon, x, y, DETAIL_ICON_SIZE)) {
+            return
+        }
+
+        val scale = DETAIL_ICON_SIZE / 16.0f
+        guiGraphics.pose().pushPose()
+        guiGraphics.pose().translate(x.toFloat(), y.toFloat(), 0.0f)
+        guiGraphics.pose().scale(scale, scale, 1.0f)
+        guiGraphics.renderItem(icon, 0, 0)
+        guiGraphics.pose().popPose()
+    }
+
+    private fun renderAssetEntryIcons(guiGraphics: GuiGraphics) {
+        val snapshot = menu.currentSnapshot()
+        snapshot.pageEntries.forEachIndexed { index, entry ->
+            if (entry.icon.isEmpty) {
+                return@forEachIndexed
+            }
+
+            val x = leftPos + 8 + (index % 9) * 18
+            val y = topPos + SLOT_GRID_Y + (index / 9) * 18
+            guiGraphics.pose().pushPose()
+            guiGraphics.pose().translate(0.0f, 0.0f, 220.0f)
+            AssetIconGuiRenderer.render(guiGraphics, entry.icon, x, y)
+            guiGraphics.pose().popPose()
+        }
     }
 
     private fun renderDescription(guiGraphics: GuiGraphics, description: Component) {

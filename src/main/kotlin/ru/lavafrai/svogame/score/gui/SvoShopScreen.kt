@@ -8,6 +8,7 @@ import net.minecraft.client.renderer.GameRenderer
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.entity.player.Inventory
+import ru.lavafrai.svogame.score.client.AssetIconGuiRenderer
 import ru.lavafrai.svogame.score.economy.ShopTabPlacement
 import ru.lavafrai.svogame.score.misc.SvoShopFormatter
 import ru.lavafrai.svogame.score.network.SvoShopNetwork
@@ -47,6 +48,7 @@ class SvoShopScreen(
         renderBackground(guiGraphics)
         super.render(guiGraphics, mouseX, mouseY, partialTick)
         renderShopEntries(guiGraphics)
+        renderAssetEntryIcons(guiGraphics)
         renderEntryCounts(guiGraphics)
         renderTabTooltips(guiGraphics, mouseX, mouseY)
         renderTooltip(guiGraphics, mouseX, mouseY)
@@ -204,11 +206,11 @@ class SvoShopScreen(
                 RenderSystem.enableCull()
                 guiGraphics.pose().popPose()
 
-                guiGraphics.renderItem(
-                    tab.icon,
-                    if (isSelected) tabX + TAB_ICON_X - 3 else tabX + TAB_ICON_X - 6,
-                    tabY + TAB_ICON_Y - 7
-                )
+                val iconX = if (isSelected) tabX + TAB_ICON_X - 3 else tabX + TAB_ICON_X - 6
+                val iconY = tabY + TAB_ICON_Y - 7
+                if (!AssetIconGuiRenderer.render(guiGraphics, tab.icon, iconX, iconY)) {
+                    guiGraphics.renderItem(tab.icon, iconX, iconY)
+                }
             } else {
                 guiGraphics.blit(
                     creativeTabsTexture,
@@ -219,7 +221,9 @@ class SvoShopScreen(
                     TAB_TEX_WIDTH,
                     TAB_TEX_HEIGHT
                 )
-                guiGraphics.renderItem(tab.icon, tabX + TAB_ICON_X, tabY + TAB_ICON_Y)
+                if (!AssetIconGuiRenderer.render(guiGraphics, tab.icon, tabX + TAB_ICON_X, tabY + TAB_ICON_Y)) {
+                    guiGraphics.renderItem(tab.icon, tabX + TAB_ICON_X, tabY + TAB_ICON_Y)
+                }
             }
         }
     }
@@ -385,7 +389,25 @@ class SvoShopScreen(
             val y = topPos + 18 + (index / 9) * 18
             guiGraphics.pose().pushPose()
             guiGraphics.pose().translate(0.0f, 0.0f, 20.0f)
-            guiGraphics.renderItem(entry.icon, x, y)
+            if (!AssetIconGuiRenderer.render(guiGraphics, entry.icon, x, y)) {
+                guiGraphics.renderItem(entry.icon, x, y)
+            }
+            guiGraphics.pose().popPose()
+        }
+    }
+
+    private fun renderAssetEntryIcons(guiGraphics: GuiGraphics) {
+        val snapshot = menu.currentSnapshot()
+        snapshot.pageEntries.forEachIndexed { index, entry ->
+            if (entry.icon.isEmpty) {
+                return@forEachIndexed
+            }
+
+            val x = leftPos + 8 + (index % 9) * 18
+            val y = topPos + 18 + (index / 9) * 18
+            guiGraphics.pose().pushPose()
+            guiGraphics.pose().translate(0.0f, 0.0f, 220.0f)
+            AssetIconGuiRenderer.render(guiGraphics, entry.icon, x, y)
             guiGraphics.pose().popPose()
         }
     }
