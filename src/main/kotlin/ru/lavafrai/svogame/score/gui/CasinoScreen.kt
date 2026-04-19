@@ -2,12 +2,13 @@ package ru.lavafrai.svogame.score.gui
 
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.logging.LogUtils
-import net.minecraft.ChatFormatting
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.client.renderer.GameRenderer
-import net.minecraft.resources.ResourceLocation
+import net.minecraft.network.chat.ClickEvent
 import net.minecraft.network.chat.Component
+import net.minecraft.network.chat.Style
+import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.item.ItemStack
 import ru.lavafrai.svogame.score.client.AssetIconGuiRenderer
@@ -35,6 +36,10 @@ class CasinoScreen(
         const val LIST_BOTTOM_BORDER_HEIGHT = 7
         const val LIST_IMAGE_HEIGHT = LIST_SLOT_SECTION_HEIGHT + LIST_BOTTOM_BORDER_HEIGHT
         const val LIST_IMAGE_WIDTH = 176
+        const val EMPTY_IMAGE_WIDTH = 264
+        const val EMPTY_IMAGE_HEIGHT = 112
+        const val EMPTY_TEXT_WIDTH = 220
+        const val EMPTY_WEBSITE_URL = "https://svocraft.xyz"
         const val DETAIL_IMAGE_WIDTH = 264
         const val DETAIL_IMAGE_HEIGHT = 166
         const val PAGE_SIZE = 27
@@ -75,8 +80,15 @@ class CasinoScreen(
     override fun render(guiGraphics: GuiGraphics, mouseX: Int, mouseY: Int, partialTick: Float) {
         syncPageSize()
         renderBackground(guiGraphics)
-        when (menu.currentSnapshot().view) {
-            CasinoView.LIST -> renderList(guiGraphics, mouseX, mouseY, partialTick)
+        val snapshot = menu.currentSnapshot()
+        when (snapshot.view) {
+            CasinoView.LIST -> {
+                if (isEmptyLootboxPage(snapshot)) {
+                    renderEmptyListPage(guiGraphics, mouseX, mouseY)
+                } else {
+                    renderList(guiGraphics, mouseX, mouseY, partialTick)
+                }
+            }
             CasinoView.DETAIL -> renderDetail(guiGraphics, mouseX, mouseY, partialTick)
         }
     }
@@ -139,14 +151,24 @@ class CasinoScreen(
     }
 
     private fun renderDetailPageBackground(guiGraphics: GuiGraphics) {
-        guiGraphics.fill(leftPos, topPos, leftPos + imageWidth, topPos + DETAIL_IMAGE_HEIGHT, COLOR_VANILLA_BG)
+        renderPageBackground(guiGraphics, imageHeight)
+    }
+
+    private fun renderPageBackground(guiGraphics: GuiGraphics, height: Int) {
+        guiGraphics.fill(leftPos, topPos, leftPos + imageWidth, topPos + height, COLOR_VANILLA_BG)
         guiGraphics.hLine(leftPos, leftPos + imageWidth - 1, topPos, COLOR_VANILLA_LIGHT)
-        guiGraphics.vLine(leftPos, topPos, topPos + DETAIL_IMAGE_HEIGHT - 1, COLOR_VANILLA_LIGHT)
-        guiGraphics.hLine(leftPos, leftPos + imageWidth - 1, topPos + DETAIL_IMAGE_HEIGHT - 1, COLOR_VANILLA_DARK)
-        guiGraphics.vLine(leftPos + imageWidth - 1, topPos, topPos + DETAIL_IMAGE_HEIGHT - 1, COLOR_VANILLA_DARK)
+        guiGraphics.vLine(leftPos, topPos, topPos + height - 1, COLOR_VANILLA_LIGHT)
+        guiGraphics.hLine(leftPos, leftPos + imageWidth - 1, topPos + height - 1, COLOR_VANILLA_DARK)
+        guiGraphics.vLine(leftPos + imageWidth - 1, topPos, topPos + height - 1, COLOR_VANILLA_DARK)
     }
 
     private fun handleListMouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
+        if (isEmptyLootboxPage()) {
+            if (isEmptyWebsiteHovered(mouseX, mouseY)) {
+                handleComponentClicked(emptyWebsiteStyle())
+            }
+            return true
+        }
         if (handlePaginationClick(mouseX, mouseY)) {
             return true
         }
@@ -166,11 +188,6 @@ class CasinoScreen(
     private fun renderListLabels(guiGraphics: GuiGraphics, mouseX: Int, mouseY: Int) {
         guiGraphics.drawString(font, Component.translatable("gui.svoshop.casino.title"), titleLabelX, titleLabelY, COLOR_DEFAULT, false)
         renderPagination(guiGraphics, mouseX, mouseY)
-
-        if (!menu.currentSnapshot().loading && menu.currentSnapshot().totalEntries == 0) {
-            val emptyText = Component.translatable("gui.svoshop.casino.empty").withStyle(ChatFormatting.GRAY)
-            guiGraphics.drawString(font, emptyText, (imageWidth - font.width(emptyText)) / 2, 58, COLOR_MUTED, false)
-        }
     }
 
     private fun renderDetailLabels(guiGraphics: GuiGraphics, mouseX: Int, mouseY: Int) {
@@ -497,13 +514,15 @@ class CasinoScreen(
 
     private fun syncPageSize() {
         val snapshot = menu.currentSnapshot()
-        val targetWidth = when (snapshot.view) {
-            CasinoView.LIST -> LIST_IMAGE_WIDTH
-            CasinoView.DETAIL -> DETAIL_IMAGE_WIDTH
+        val targetWidth = when {
+            isEmptyLootboxPage(snapshot) -> EMPTY_IMAGE_WIDTH
+            snapshot.view == CasinoView.LIST -> LIST_IMAGE_WIDTH
+            else -> DETAIL_IMAGE_WIDTH
         }
-        val targetHeight = when (snapshot.view) {
-            CasinoView.LIST -> LIST_IMAGE_HEIGHT
-            CasinoView.DETAIL -> DETAIL_IMAGE_HEIGHT
+        val targetHeight = when {
+            isEmptyLootboxPage(snapshot) -> EMPTY_IMAGE_HEIGHT
+            snapshot.view == CasinoView.LIST -> LIST_IMAGE_HEIGHT
+            else -> DETAIL_IMAGE_HEIGHT
         }
         if (imageWidth != targetWidth || imageHeight != targetHeight) {
             imageWidth = targetWidth
@@ -511,6 +530,67 @@ class CasinoScreen(
             leftPos = (width - imageWidth) / 2
             topPos = (height - imageHeight) / 2
         }
+    }
+
+    private fun isEmptyLootboxPage(snapshot: ru.lavafrai.svogame.score.shop.CasinoSnapshot = menu.currentSnapshot()): Boolean {
+        return snapshot.view == CasinoView.LIST && !snapshot.loading && snapshot.totalEntries == 0
+    }
+
+    private fun renderEmptyListPage(guiGraphics: GuiGraphics, mouseX: Int, mouseY: Int) {
+        renderPageBackground(guiGraphics, imageHeight)
+
+        val title = Component.translatable("gui.svoshop.casino.empty.title")
+        guiGraphics.drawString(font, title, leftPos + (imageWidth - font.width(title)) / 2, topPos + 16, COLOR_DEFAULT, false)
+
+        drawCenteredWrapped(
+            guiGraphics,
+            Component.translatable("gui.svoshop.casino.empty.body"),
+            topPos + 38,
+            EMPTY_TEXT_WIDTH,
+            COLOR_MUTED,
+        )
+        val supportBottom = drawCenteredWrapped(
+            guiGraphics,
+            Component.translatable("gui.svoshop.casino.empty.support"),
+            topPos + 58,
+            EMPTY_TEXT_WIDTH,
+            COLOR_MUTED,
+        )
+
+        val website = Component.translatable("gui.svoshop.casino.empty.website").withStyle(emptyWebsiteStyle())
+        val websiteX = leftPos + (imageWidth - font.width(website)) / 2
+        val websiteY = supportBottom + 8
+        val hovered = isEmptyWebsiteHovered(mouseX.toDouble(), mouseY.toDouble())
+        guiGraphics.drawString(font, website, websiteX, websiteY, if (hovered) COLOR_HOVERED else 0xFF2468D8.toInt(), false)
+    }
+
+    private fun drawCenteredWrapped(guiGraphics: GuiGraphics, text: Component, y: Int, maxWidth: Int, color: Int): Int {
+        val lines = wrapText(text.string, maxWidth)
+        lines.forEachIndexed { index, line ->
+            val x = leftPos + (imageWidth - textWidth(line)) / 2
+            guiGraphics.drawString(font, line, x, y + index * font.lineHeight, color, false)
+        }
+        return y + lines.size * font.lineHeight
+    }
+
+    private fun emptyWebsiteStyle(): Style {
+        return Style.EMPTY
+            .withUnderlined(true)
+            .withClickEvent(ClickEvent(ClickEvent.Action.OPEN_URL, EMPTY_WEBSITE_URL))
+    }
+
+    private fun isEmptyWebsiteHovered(mouseX: Double, mouseY: Double): Boolean {
+        if (!isEmptyLootboxPage()) {
+            return false
+        }
+        val website = Component.translatable("gui.svoshop.casino.empty.website")
+        val websiteWidth = font.width(website)
+        val websiteX = leftPos + (imageWidth - websiteWidth) / 2
+        val websiteY = topPos + 58 + wrapText(Component.translatable("gui.svoshop.casino.empty.support").string, EMPTY_TEXT_WIDTH).size * font.lineHeight + 8
+        return mouseX >= websiteX &&
+            mouseX <= websiteX + websiteWidth &&
+            mouseY >= websiteY &&
+            mouseY <= websiteY + font.lineHeight
     }
 
     private fun renderLoadingState(guiGraphics: GuiGraphics) {
