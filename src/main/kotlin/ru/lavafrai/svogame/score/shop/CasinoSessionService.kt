@@ -15,14 +15,13 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.max
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 object CasinoSessionService {
     private const val PAGE_SIZE = 27
     private val logger = LogUtils.getLogger()
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + NetworkDispatchers.dispatcher)
 
     private data class Session(
         val playerId: UUID,

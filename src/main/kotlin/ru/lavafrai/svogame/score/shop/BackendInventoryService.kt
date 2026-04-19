@@ -4,26 +4,16 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.mojang.logging.LogUtils
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
-import io.ktor.client.request.header
-import io.ktor.client.request.request
-import io.ktor.client.request.setBody
-import io.ktor.client.statement.bodyAsText
-import io.ktor.http.ContentType
-import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpMethod
-import io.ktor.http.contentType
 import net.minecraft.server.level.ServerPlayer
 import ru.lavafrai.svogame.score.config.BackendSettings
 import ru.lavafrai.svogame.score.config.SvoShopCommonConfig
 import java.net.URLEncoder
 import java.time.Instant
 import kotlin.text.Charsets.UTF_8
+import kotlinx.coroutines.withContext
 
 object BackendInventoryService {
     private val logger = LogUtils.getLogger()
-    private val httpClient = HttpClient(CIO)
 
     @Volatile
     private var assetDefinitionsById: Map<String, BackendAssetDefinition> = emptyMap()
@@ -132,13 +122,12 @@ object BackendInventoryService {
             """.trimIndent()
             val response = request(
                 settings = settings,
-                method = HttpMethod.Post,
+                method = "POST",
                 path = "/api/admin/users/${path(userId)}/inventory/stackables/${path(assetKey)}$suffix",
                 body = body,
             )
-            val responseBody = response.bodyAsText()
-            if (response.status.value !in 200..299) {
-                error("Backend stackable mutation failed for '$assetKey': ${response.status}. Response: $responseBody")
+            if (!response.isSuccess()) {
+                error("Backend stackable mutation failed for '$assetKey': ${response.statusCode}. Response: ${response.body}")
             }
         }
     }
@@ -182,28 +171,30 @@ object BackendInventoryService {
         path: String,
         query: Map<String, String> = emptyMap(),
     ): JsonObject {
-        val response = request(settings, HttpMethod.Get, path, query)
-        val responseBody = response.bodyAsText()
-        if (response.status.value !in 200..299) {
-            error("Backend request failed: ${response.status}. Response: $responseBody")
+        val response = request(settings, "GET", path, query)
+        if (!response.isSuccess()) {
+            error("Backend request failed: ${response.statusCode}. Response: ${response.body}")
         }
-        return JsonParser.parseString(responseBody).asJsonObject
+        return JsonParser.parseString(response.body).asJsonObject
     }
 
     private suspend fun request(
         settings: BackendSettings,
-        method: HttpMethod,
+        method: String,
         path: String,
         query: Map<String, String> = emptyMap(),
         body: String = "",
-    ) = httpClient.request(buildUrl(settings, path, query)) {
-        this.method = method
-        header(HttpHeaders.Authorization, "Bearer ${settings.token}")
-        header(HttpHeaders.Accept, "application/json")
-        if (body.isNotBlank()) {
-            contentType(ContentType.Application.Json)
-            setBody(body)
-        }
+    ) = withContext(NetworkDispatchers.dispatcher) {
+        NetworkHttpClient.request(
+            method = method,
+            url = buildUrl(settings, path, query),
+            headers = mapOf(
+                "Authorization" to "Bearer ${settings.token}",
+                "Accept" to "application/json",
+            ),
+            body = body,
+            contentType = "application/json",
+        )
     }
 
     private fun buildUrl(settings: BackendSettings, path: String, query: Map<String, String>): String {

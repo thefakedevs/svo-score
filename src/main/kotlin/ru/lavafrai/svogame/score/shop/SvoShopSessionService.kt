@@ -1,5 +1,6 @@
 package ru.lavafrai.svogame.score.shop
 
+import com.mojang.logging.LogUtils
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerLevel
@@ -14,14 +15,14 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.max
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 
 object SvoShopSessionService {
     private const val PAGE_SIZE = 27
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val logger = LogUtils.getLogger()
+    private val scope = CoroutineScope(SupervisorJob() + NetworkDispatchers.dispatcher)
 
     private data class Session(
         val playerId: UUID,
@@ -54,18 +55,25 @@ object SvoShopSessionService {
         return createLoadingSnapshot(player, session, keepTabs = true)
     }
 
-    fun refresh(player: ServerPlayer): SvoShopSnapshot {
-        return runBlocking {
-            refreshSuspending(player)
-        }
-    }
-
     fun refreshAsync(player: ServerPlayer, onReady: (SvoShopSnapshot) -> Unit) {
         scope.launch {
-            val tabs = ShopConfigManager.getTabs(player)
+            val tabsResult = runCatching {
+                ShopConfigManager.getTabs(player)
+            }
             player.server.execute {
                 val session = sessions[player.uuid] ?: return@execute
-                val snapshot = applyTabsAndCreateSnapshot(player, session, tabs)
+                val snapshot = if (tabsResult.isSuccess) {
+                    applyTabsAndCreateSnapshot(player, session, tabsResult.getOrThrow())
+                } else {
+                    logger.warn(
+                        "Failed to refresh SvoShop tabs for player '{}' ({})",
+                        player.scoreboardName,
+                        player.uuid,
+                        tabsResult.exceptionOrNull(),
+                    )
+                    session.version++
+                    createReadySnapshot(player, session)
+                }
                 onReady(snapshot)
             }
         }
@@ -73,7 +81,19 @@ object SvoShopSessionService {
 
     suspend fun refreshSuspending(player: ServerPlayer): SvoShopSnapshot {
         val session = sessions[player.uuid] ?: Session(player.uuid).also { sessions[player.uuid] = it }
-        val tabs = ShopConfigManager.getTabs(player)
+        val tabs = runCatching {
+            withContext(NetworkDispatchers.dispatcher) {
+                ShopConfigManager.getTabs(player)
+            }
+        }.getOrElse { error ->
+            logger.warn(
+                "Failed to refresh SvoShop tabs for player '{}' ({})",
+                player.scoreboardName,
+                player.uuid,
+                error,
+            )
+            return createReadySnapshot(player, session)
+        }
         return applyTabsAndCreateSnapshot(player, session, tabs)
     }
 
@@ -98,13 +118,9 @@ object SvoShopSessionService {
         if (!hasOpenSession(player.uuid)) {
             return null
         }
-        return refresh(player)
-    }
-
-    fun refreshAll(players: Iterable<ServerPlayer>): List<Pair<ServerPlayer, SvoShopSnapshot>> {
-        return players.mapNotNull { player ->
-            refreshIfOpen(player)?.let { snapshot -> player to snapshot }
-        }
+        val session = sessions[player.uuid] ?: return null
+        session.version++
+        return createLoadingSnapshot(player, session, keepTabs = true)
     }
 
     fun refreshAllAsync(players: Iterable<ServerPlayer>, onReady: (ServerPlayer, SvoShopSnapshot) -> Unit) {

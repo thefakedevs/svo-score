@@ -2,17 +2,6 @@ package ru.lavafrai.svogame.score.shop
 
 import com.mojang.logging.LogUtils
 import com.mojang.datafixers.util.Pair
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
-import io.ktor.client.request.header
-import io.ktor.client.request.request
-import io.ktor.client.request.setBody
-import io.ktor.client.statement.HttpResponse
-import io.ktor.client.statement.bodyAsText
-import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpMethod
-import io.ktor.http.HttpStatusCode
-import net.minecraft.commands.SharedSuggestionProvider
 import net.minecraft.nbt.TagParser
 import net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket
 import net.minecraft.resources.ResourceLocation
@@ -33,11 +22,11 @@ import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.text.Charsets.UTF_8
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 object S3KitStorageService {
     private val logger = LogUtils.getLogger()
-    private val httpClient = HttpClient(CIO)
 
     @Volatile
     private var state: State = State.Disabled
@@ -69,10 +58,9 @@ object S3KitStorageService {
         }
 
         val normalizedPrefix = normalizePrefix(settings.kitsPrefix)
-        try {
-            runBlocking {
+        NetworkDispatchers.scope.launch {
+            try {
                 ensureBucket(settings)
-                ensurePrefixMarker(settings, normalizedPrefix)
                 val ids = safeListKitIds(settings, normalizedPrefix).toSortedSet()
                 state = State.Enabled(settings, normalizedPrefix, ids)
                 logger.info(
@@ -82,10 +70,10 @@ object S3KitStorageService {
                     normalizedPrefix.ifBlank { "<root>" },
                     ids.size,
                 )
+            } catch (error: Exception) {
+                state = State.Disabled
+                logger.error("Failed to initialize SvoShop S3 kit storage", error)
             }
-        } catch (error: Exception) {
-            state = State.Disabled
-            logger.error("Failed to initialize SvoShop S3 kit storage", error)
         }
     }
 
@@ -94,12 +82,6 @@ object S3KitStorageService {
     fun listKitIds(): List<String> {
         val enabled = state as? State.Enabled ?: return emptyList()
         return enabled.knownKitIds.toList().sorted()
-    }
-
-    fun loadKitDefinition(id: String): Result<S3KitDefinition> {
-        return runBlocking {
-            loadKitDefinitionSuspending(id)
-        }
     }
 
     suspend fun loadKitDefinitionSuspending(id: String): Result<S3KitDefinition> {
@@ -112,20 +94,13 @@ object S3KitStorageService {
                 rawPath = "/" + encodePathSegment(enabled.settings.bucket) + "/" + encodeObjectKey(objectKey),
                 queryParameters = emptyMap(),
             )
-            val responseBody = response.bodyAsText()
-            if (response.status == HttpStatusCode.NotFound) {
+            if (response.statusCode == 404) {
                 error("Kit '$id' was not found in S3")
             }
-            if (!response.status.isSuccessStatus()) {
-                error("Failed to load S3 kit '$id': ${response.status}. Response: $responseBody")
+            if (!response.isSuccess()) {
+                error("Failed to load S3 kit '$id': ${response.statusCode}. Response: ${response.body}")
             }
-            parseKitYaml(id, responseBody)
-        }
-    }
-
-    fun loadKitIntoPlayer(player: ServerPlayer, id: String): Result<DeliverySummary> {
-        return loadKitDefinition(id).mapCatching { definition ->
-            deliverKit(player, definition)
+            parseKitYaml(id, response.body)
         }
     }
 
@@ -135,28 +110,30 @@ object S3KitStorageService {
         }
     }
 
-    fun exportPlayerKit(player: ServerPlayer, id: String): Result<ExportSummary> {
+    fun capturePlayerKitDefinition(player: ServerPlayer, id: String): Result<S3KitDefinition> {
+        return runCatching {
+            capturePlayerKit(player, id)
+        }
+    }
+
+    suspend fun exportKitDefinitionSuspending(definition: S3KitDefinition): Result<ExportSummary> {
         val enabled = state as? State.Enabled ?: return Result.failure(IllegalStateException("S3 kit storage is disabled"))
         return runCatching {
-            val definition = capturePlayerKit(player, id)
             val yamlContent = renderKitYaml(definition)
-            runBlocking {
-                val objectKey = buildKitObjectKey(enabled.normalizedPrefix, id)
-                val response = performSignedRequestResponse(
-                    settings = enabled.settings,
-                    method = "PUT",
-                    rawPath = "/" + encodePathSegment(enabled.settings.bucket) + "/" + encodeObjectKey(objectKey),
-                    queryParameters = emptyMap(),
-                    body = yamlContent,
-                    contentType = "application/x-yaml; charset=utf-8",
-                )
-                val responseBody = response.bodyAsText()
-                if (!response.status.isSuccessStatus()) {
-                    error("Failed to upload S3 kit '$id': ${response.status}. Response: $responseBody")
-                }
-                val refreshedIds = listKitIdsInternal(enabled.settings, enabled.normalizedPrefix).toSortedSet()
-                state = enabled.copy(knownKitIds = refreshedIds)
+            val objectKey = buildKitObjectKey(enabled.normalizedPrefix, definition.id)
+            val response = performSignedRequestResponse(
+                settings = enabled.settings,
+                method = "PUT",
+                rawPath = "/" + encodePathSegment(enabled.settings.bucket) + "/" + encodeObjectKey(objectKey),
+                queryParameters = emptyMap(),
+                body = yamlContent,
+                contentType = "application/x-yaml; charset=utf-8",
+            )
+            if (!response.isSuccess()) {
+                error("Failed to upload S3 kit '${definition.id}': ${response.statusCode}. Response: ${response.body}")
             }
+            val refreshedIds = listKitIdsInternal(enabled.settings, enabled.normalizedPrefix).toSortedSet()
+            state = enabled.copy(knownKitIds = refreshedIds)
             ExportSummary(definition.items.size)
         }
     }
@@ -405,12 +382,11 @@ object S3KitStorageService {
                 "max-keys" to "1",
             ),
         )
-        if (probeResponse.status.isSuccessStatus()) {
+        if (probeResponse.isSuccess()) {
             return
         }
-        if (probeResponse.status != HttpStatusCode.NotFound) {
-            val responseBody = probeResponse.bodyAsText()
-            error("Could not check S3 bucket '${settings.bucket}': ${probeResponse.status}. Response: $responseBody")
+        if (probeResponse.statusCode != 404) {
+            error("Could not check S3 bucket '${settings.bucket}': ${probeResponse.statusCode}. Response: ${probeResponse.body}")
         }
 
         val createResponse = performSignedRequestResponse(
@@ -419,28 +395,10 @@ object S3KitStorageService {
             rawPath = "/" + encodePathSegment(settings.bucket),
             queryParameters = emptyMap(),
         )
-        if (createResponse.status.isSuccessStatus() || createResponse.status == HttpStatusCode.Conflict) {
+        if (createResponse.isSuccess() || createResponse.statusCode == 409) {
             return
         }
-        val responseBody = createResponse.bodyAsText()
-        error("Could not create S3 bucket '${settings.bucket}': ${createResponse.status}. Response: $responseBody")
-    }
-
-    private suspend fun ensurePrefixMarker(settings: S3Settings, normalizedPrefix: String) {
-        if (normalizedPrefix.isBlank()) {
-            return
-        }
-        val response = performSignedRequestResponse(
-            settings = settings,
-            method = "PUT",
-            rawPath = "/" + encodePathSegment(settings.bucket) + "/" + encodeObjectKey("$normalizedPrefix/"),
-            queryParameters = emptyMap(),
-            body = "",
-        )
-        if (!response.status.isSuccessStatus()) {
-            val responseBody = response.bodyAsText()
-            error("Could not create S3 prefix marker '$normalizedPrefix/': ${response.status}. Response: $responseBody")
-        }
+        error("Could not create S3 bucket '${settings.bucket}': ${createResponse.statusCode}. Response: ${createResponse.body}")
     }
 
     private suspend fun safeListKitIds(settings: S3Settings, normalizedPrefix: String): List<String> {
@@ -468,11 +426,11 @@ object S3KitStorageService {
                 "prefix" to prefix,
             ),
         )
-        if (!response.status.isSuccessStatus()) {
-            error("Could not list S3 kits: ${response.status}")
+        if (!response.isSuccess()) {
+            error("Could not list S3 kits: ${response.statusCode}")
         }
 
-        val xml = response.bodyAsText()
+        val xml = response.body
         val keys = parseListBucketKeys(xml)
         return keys
             .filter { it.endsWith(".yml", ignoreCase = true) }
@@ -494,7 +452,7 @@ object S3KitStorageService {
         body: String = "",
         contentType: String? = null,
         extraHeaders: Map<String, String> = emptyMap(),
-    ): HttpResponse {
+    ): NetworkHttpClient.Response {
         val timestamp = ZonedDateTime.now(ZoneOffset.UTC)
         val amzDate = timestamp.format(DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'"))
         val dateStamp = timestamp.format(DateTimeFormatter.ofPattern("yyyyMMdd"))
@@ -543,13 +501,14 @@ object S3KitStorageService {
         val baseUrl = "${endpointUri.scheme}://$hostHeader$canonicalUri"
         val fullUrl = if (queryString.isBlank()) baseUrl else "$baseUrl?$queryString"
 
-        return httpClient.request(fullUrl) {
-            this.method = HttpMethod.parse(method)
-            sortedHeaders.forEach { (name, value) -> header(name, value) }
-            header(HttpHeaders.Authorization, authorization)
-            if (body.isNotEmpty()) {
-                setBody(body)
-            }
+        return withContext(NetworkDispatchers.dispatcher) {
+            NetworkHttpClient.request(
+                method = method,
+                url = fullUrl,
+                headers = sortedHeaders.filterKeys { it != "host" } + mapOf("Authorization" to authorization),
+                body = body,
+                contentType = contentType,
+            )
         }
     }
 
@@ -679,7 +638,6 @@ object S3KitStorageService {
         return raw
     }
 
-    private fun HttpStatusCode.isSuccessStatus(): Boolean = value in 200..299
 }
 
 data class S3KitDefinition(

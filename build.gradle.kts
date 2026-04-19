@@ -102,7 +102,6 @@ minecraft {
 dependencies {
     "minecraft"("net.minecraftforge:forge:${project.property("minecraft_version")}-${project.property("forge_version")}")
     implementation("thedarkcolour:kotlinforforge:4.11.0")
-    implementation("io.ktor:ktor-client-cio:2.3.12")
 
     implementation(fg.deobf("curse.maven:timeless-and-classics-zero-1028108:6632240"))
     implementation(fg.deobf("com.atsushio.superbwarfare:superbwarfare:svocraft-1.20.1-0.8.8-c7570ac14"))

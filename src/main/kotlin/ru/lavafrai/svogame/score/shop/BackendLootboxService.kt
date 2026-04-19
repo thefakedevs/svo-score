@@ -4,23 +4,16 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.mojang.logging.LogUtils
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
-import io.ktor.client.request.header
-import io.ktor.client.request.request
-import io.ktor.client.statement.bodyAsText
-import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpMethod
 import net.minecraft.server.level.ServerPlayer
 import ru.lavafrai.svogame.score.config.BackendSettings
 import ru.lavafrai.svogame.score.config.SvoShopCommonConfig
 import java.net.URLEncoder
 import java.time.Instant
 import kotlin.text.Charsets.UTF_8
+import kotlinx.coroutines.withContext
 
 object BackendLootboxService {
     private val logger = LogUtils.getLogger()
-    private val httpClient = HttpClient(CIO)
 
     @Volatile
     private var lootboxesByAssetKey: Map<String, BackendLootboxDefinition> = emptyMap()
@@ -176,16 +169,20 @@ object BackendLootboxService {
     }
 
     private suspend fun getJson(settings: BackendSettings, path: String): JsonObject {
-        val response = httpClient.request(settings.baseUrl + path) {
-            method = HttpMethod.Get
-            header(HttpHeaders.Authorization, "Bearer ${settings.token}")
-            header(HttpHeaders.Accept, "application/json")
+        val response = withContext(NetworkDispatchers.dispatcher) {
+            NetworkHttpClient.request(
+                method = "GET",
+                url = settings.baseUrl + path,
+                headers = mapOf(
+                    "Authorization" to "Bearer ${settings.token}",
+                    "Accept" to "application/json",
+                ),
+            )
         }
-        val responseBody = response.bodyAsText()
-        if (response.status.value !in 200..299) {
-            error("Backend lootbox request failed: ${response.status}. Response: $responseBody")
+        if (!response.isSuccess()) {
+            error("Backend lootbox request failed: ${response.statusCode}. Response: ${response.body}")
         }
-        val element = JsonParser.parseString(responseBody)
+        val element = JsonParser.parseString(response.body)
         return if (element.isJsonObject) {
             element.asJsonObject
         } else {

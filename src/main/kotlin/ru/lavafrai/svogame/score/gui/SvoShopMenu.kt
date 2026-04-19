@@ -1,5 +1,6 @@
 package ru.lavafrai.svogame.score.gui
 
+import com.mojang.logging.LogUtils
 import net.minecraft.network.FriendlyByteBuf
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.player.Inventory
@@ -30,6 +31,7 @@ class SvoShopMenu(
 ) : AbstractContainerMenu(Registration.SVO_SHOP_MENU, containerId) {
     private val levelAccess = ContainerLevelAccess.create(blockEntity.level!!, blockEntity.blockPos)
     val player: Player = inv.player
+    private var transactionInProgress = false
 
     private var snapshot = SvoShopSnapshot(
         loading = true,
@@ -42,6 +44,7 @@ class SvoShopMenu(
     )
 
     companion object {
+        private val logger = LogUtils.getLogger()
         private const val SHOP_SLOT_COUNT = 27
         private const val HOTBAR_SLOT_COUNT = 9
         private const val PLAYER_INVENTORY_ROW_COUNT = 3
@@ -95,12 +98,31 @@ class SvoShopMenu(
 
     override fun clicked(slotId: Int, button: Int, clickType: ClickType, clickPlayer: Player) {
         if (slotId in SHOP_FIRST_SLOT_INDEX until (SHOP_FIRST_SLOT_INDEX + SHOP_SLOT_COUNT)) {
+            if (clickType != ClickType.PICKUP || button != 0 || transactionInProgress) {
+                return
+            }
             val serverPlayer = clickPlayer as? ServerPlayer ?: return
             val slotIndex = slotId - SHOP_FIRST_SLOT_INDEX
             val product = SvoShopSessionService.getProductForSlot(serverPlayer, slotIndex) ?: return
-            ShopTransactionService.processTransactionAsync(serverPlayer, product, serverPlayer.serverLevel()) { result ->
-                SvoShopNetwork.sendToPlayer(serverPlayer, SvoShopTransactionResultPacket(result))
-                refreshFromServer(serverPlayer)
+            transactionInProgress = true
+            try {
+                ShopTransactionService.processTransactionAsync(serverPlayer, product, serverPlayer.serverLevel()) { result ->
+                    completeTransaction(serverPlayer, result)
+                }
+            } catch (error: Exception) {
+                logger.error(
+                    "Failed to process SvoShop transaction for player '{}' ({})",
+                    serverPlayer.scoreboardName,
+                    serverPlayer.uuid,
+                    error,
+                )
+                completeTransaction(
+                    serverPlayer,
+                    ShopTransactionResult.GenericFailure(
+                        "gui.svoshop.shop.transaction.unknown",
+                        listOf(error.message ?: error.javaClass.simpleName),
+                    ),
+                )
             }
             return
         }
@@ -124,8 +146,18 @@ class SvoShopMenu(
         }
     }
 
-    private fun refreshFromServer(player: ServerPlayer) {
-        SvoShopSessionService.refreshAsync(player, ::sendSnapshot)
+    private fun refreshFromServer(player: ServerPlayer, onRefreshed: () -> Unit = {}) {
+        SvoShopSessionService.refreshAsync(player) { snapshot ->
+            sendSnapshot(snapshot)
+            onRefreshed()
+        }
+    }
+
+    private fun completeTransaction(player: ServerPlayer, result: ShopTransactionResult) {
+        SvoShopNetwork.sendToPlayer(player, SvoShopTransactionResultPacket(result))
+        refreshFromServer(player) {
+            transactionInProgress = false
+        }
     }
 
     private fun sendSnapshot(snapshot: SvoShopSnapshot) {

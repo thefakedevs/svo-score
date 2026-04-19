@@ -2,7 +2,6 @@ package ru.lavafrai.svogame.score.economy
 
 import com.mojang.logging.LogUtils
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import net.minecraft.network.chat.Component
@@ -11,12 +10,13 @@ import net.minecraft.server.level.ServerPlayer
 import net.minecraftforge.registries.ForgeRegistries
 import ru.lavafrai.svogame.score.gui.ShopTransactionResult
 import ru.lavafrai.svogame.score.shop.BackendInventoryService
+import ru.lavafrai.svogame.score.shop.NetworkDispatchers
 import ru.lavafrai.svogame.score.shop.S3KitStorageService
 import ru.lavafrai.svogame.score.shop.SvoShopKitGateway
 
 object ShopTransactionService {
     private val logger = LogUtils.getLogger()
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + NetworkDispatchers.dispatcher)
 
     fun canInteract(player: ServerPlayer, product: ShopProduct): Boolean {
         return ShopConfigManager.checkFilters(player, product.filters)
@@ -31,7 +31,7 @@ object ShopTransactionService {
             is ShopProduct.ItemProduct -> processItemPurchase(player, product, level)
             is ShopProduct.EntityProduct -> processEntityPurchase(player, product, level)
             is ShopProduct.KitProduct -> processKitClaim(player, product)
-            is ShopProduct.S3KitProduct -> processS3KitPurchase(player, product, level)
+            is ShopProduct.S3KitProduct -> ShopTransactionResult.GenericFailure("gui.svoshop.shop.transaction.backend_async_required")
             is ShopProduct.BackendKitProduct -> ShopTransactionResult.GenericFailure("gui.svoshop.shop.transaction.backend_async_required")
         }
     }
@@ -42,6 +42,10 @@ object ShopTransactionService {
         level: ServerLevel,
         onResult: (ShopTransactionResult) -> Unit,
     ) {
+        if (product is ShopProduct.S3KitProduct) {
+            processS3KitPurchaseAsync(player, product, level, onResult)
+            return
+        }
         if (product !is ShopProduct.BackendKitProduct) {
             onResult(processTransaction(player, product, level))
             return
@@ -204,31 +208,52 @@ object ShopTransactionService {
         }
     }
 
-    private fun processS3KitPurchase(
+    private fun processS3KitPurchaseAsync(
         player: ServerPlayer,
         product: ShopProduct.S3KitProduct,
         level: ServerLevel,
-    ): ShopTransactionResult {
+        onResult: (ShopTransactionResult) -> Unit,
+    ) {
         val balanceManager = PlayerBalanceManager.get(level)
         if (!balanceManager.removeBalance(player.uuid, product.price)) {
-            return ShopTransactionResult.NotEnoughMoney
+            onResult(ShopTransactionResult.NotEnoughMoney)
+            return
         }
 
-        val deliveryResult = S3KitStorageService.loadKitIntoPlayer(player, product.kitId)
-        if (deliveryResult.isFailure) {
-            balanceManager.addBalance(player.uuid, product.price)
-            logger.error(
-                "Failed to deliver S3 kit '{}' to player '{}' ({})",
-                product.kitId,
-                player.scoreboardName,
-                player.uuid,
-                deliveryResult.exceptionOrNull(),
-            )
-            return ShopTransactionResult.GenericFailure("gui.svoshop.shop.transaction.kit_server_failed")
-        }
+        scope.launch {
+            val kitDefinitionResult = S3KitStorageService.loadKitDefinitionSuspending(product.kitId)
+            player.server.execute {
+                if (kitDefinitionResult.isFailure) {
+                    balanceManager.addBalance(player.uuid, product.price)
+                    logger.error(
+                        "Failed to load S3 kit '{}' for player '{}' ({})",
+                        product.kitId,
+                        player.scoreboardName,
+                        player.uuid,
+                        kitDefinitionResult.exceptionOrNull(),
+                    )
+                    onResult(ShopTransactionResult.GenericFailure("gui.svoshop.shop.transaction.kit_server_failed"))
+                    return@execute
+                }
 
-        notifyDroppedItems(player, product.kitId, deliveryResult.getOrThrow().droppedItems)
-        return ShopTransactionResult.Success
+                val deliveryResult = S3KitStorageService.deliverKitDefinition(player, kitDefinitionResult.getOrThrow())
+                if (deliveryResult.isFailure) {
+                    balanceManager.addBalance(player.uuid, product.price)
+                    logger.error(
+                        "Failed to deliver S3 kit '{}' to player '{}' ({})",
+                        product.kitId,
+                        player.scoreboardName,
+                        player.uuid,
+                        deliveryResult.exceptionOrNull(),
+                    )
+                    onResult(ShopTransactionResult.GenericFailure("gui.svoshop.shop.transaction.kit_server_failed"))
+                    return@execute
+                }
+
+                notifyDroppedItems(player, product.kitId, deliveryResult.getOrThrow().droppedItems)
+                onResult(ShopTransactionResult.Success)
+            }
+        }
     }
 
     private fun notifyDroppedItems(player: ServerPlayer, kitId: String, droppedItems: Int) {

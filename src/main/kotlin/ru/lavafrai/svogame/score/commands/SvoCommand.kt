@@ -19,7 +19,9 @@ import net.minecraftforge.registries.ForgeRegistries
 import ru.lavafrai.svogame.score.economy.ShopConfigManager
 import ru.lavafrai.svogame.score.economy.ShopProduct
 import ru.lavafrai.svogame.score.economy.ShopProductConfig
+import ru.lavafrai.svogame.score.shop.NetworkDispatchers
 import ru.lavafrai.svogame.score.shop.S3KitStorageService
+import kotlinx.coroutines.launch
 
 object SvoCommand {
     private val gson = GsonBuilder().setPrettyPrinting().create()
@@ -98,29 +100,44 @@ object SvoCommand {
             return 0
         }
 
-        val result = S3KitStorageService.loadKitIntoPlayer(player, id)
-        if (result.isFailure) {
-            context.source.sendFailure(
-                Component.translatable(
-                    "message.svoshop.s3kit.load.failed",
-                    result.exceptionOrNull()?.message ?: "unknown",
-                )
-            )
-            return 0
-        }
+        NetworkDispatchers.scope.launch {
+            val definitionResult = S3KitStorageService.loadKitDefinitionSuspending(id)
+            player.server.execute {
+                if (definitionResult.isFailure) {
+                    context.source.sendFailure(
+                        Component.translatable(
+                            "message.svoshop.s3kit.load.failed",
+                            definitionResult.exceptionOrNull()?.message ?: "unknown",
+                        )
+                    )
+                    return@execute
+                }
 
-        val summary = result.getOrThrow()
-        val message = if (summary.droppedItems > 0) {
-            Component.translatable(
-                "message.svoshop.s3kit.load.success_with_drops",
-                id,
-                summary.deliveredItems,
-                summary.droppedItems,
-            )
-        } else {
-            Component.translatable("message.svoshop.s3kit.load.success", id, summary.deliveredItems)
+                val result = S3KitStorageService.deliverKitDefinition(player, definitionResult.getOrThrow())
+                if (result.isFailure) {
+                    context.source.sendFailure(
+                        Component.translatable(
+                            "message.svoshop.s3kit.load.failed",
+                            result.exceptionOrNull()?.message ?: "unknown",
+                        )
+                    )
+                    return@execute
+                }
+
+                val summary = result.getOrThrow()
+                val message = if (summary.droppedItems > 0) {
+                    Component.translatable(
+                        "message.svoshop.s3kit.load.success_with_drops",
+                        id,
+                        summary.deliveredItems,
+                        summary.droppedItems,
+                    )
+                } else {
+                    Component.translatable("message.svoshop.s3kit.load.success", id, summary.deliveredItems)
+                }
+                context.source.sendSuccess({ message.withStyle(ChatFormatting.GREEN) }, true)
+            }
         }
-        context.source.sendSuccess({ message.withStyle(ChatFormatting.GREEN) }, true)
         return 1
     }
 
@@ -132,25 +149,40 @@ object SvoCommand {
             return 0
         }
 
-        val result = S3KitStorageService.exportPlayerKit(player, id)
-        if (result.isFailure) {
+        val definitionResult = S3KitStorageService.capturePlayerKitDefinition(player, id)
+        if (definitionResult.isFailure) {
             context.source.sendFailure(
                 Component.translatable(
                     "message.svoshop.s3kit.export.failed",
-                    result.exceptionOrNull()?.message ?: "unknown",
+                    definitionResult.exceptionOrNull()?.message ?: "unknown",
                 )
             )
             return 0
         }
 
-        val summary = result.getOrThrow()
-        context.source.sendSuccess(
-            {
-                Component.translatable("message.svoshop.s3kit.export.success", id, summary.itemCount)
-                    .withStyle(ChatFormatting.GREEN)
-            },
-            true
-        )
+        NetworkDispatchers.scope.launch {
+            val result = S3KitStorageService.exportKitDefinitionSuspending(definitionResult.getOrThrow())
+            player.server.execute {
+                if (result.isFailure) {
+                    context.source.sendFailure(
+                        Component.translatable(
+                            "message.svoshop.s3kit.export.failed",
+                            result.exceptionOrNull()?.message ?: "unknown",
+                        )
+                    )
+                    return@execute
+                }
+
+                val summary = result.getOrThrow()
+                context.source.sendSuccess(
+                    {
+                        Component.translatable("message.svoshop.s3kit.export.success", id, summary.itemCount)
+                            .withStyle(ChatFormatting.GREEN)
+                    },
+                    true
+                )
+            }
+        }
         return 1
     }
 

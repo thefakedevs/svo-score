@@ -37,10 +37,11 @@ class SvoShopBlock : Block(
     companion object {
         val FACING: DirectionProperty = BlockStateProperties.HORIZONTAL_FACING
         private val SHAPE_BASE = Shapes.box(0.0, 0.0, 0.0, 1.0, 2.0 / 16.0, 1.0)
-        private val SHAPE_FRONT_N = Shapes.or(SHAPE_BASE, Shapes.box(0.0, 2.0 / 16.0, 0.0, 1.0, 1.0, 2.0 / 16.0))
-        private val SHAPE_FRONT_S = Shapes.or(SHAPE_BASE, Shapes.box(0.0, 2.0 / 16.0, 14.0 / 16.0, 1.0, 1.0, 1.0))
-        private val SHAPE_FRONT_W = Shapes.or(SHAPE_BASE, Shapes.box(0.0, 2.0 / 16.0, 0.0, 2.0 / 16.0, 1.0, 1.0))
-        private val SHAPE_FRONT_E = Shapes.or(SHAPE_BASE, Shapes.box(14.0 / 16.0, 2.0 / 16.0, 0.0, 1.0, 1.0, 1.0))
+        private val SHAPE_HEIGHT = 15.0 / 16.0
+        private val SHAPE_FRONT_N = Shapes.or(SHAPE_BASE, Shapes.box(0.0, 2.0 / 16.0, 0.0, 1.0, SHAPE_HEIGHT, 2.0 / 16.0))
+        private val SHAPE_FRONT_S = Shapes.or(SHAPE_BASE, Shapes.box(0.0, 2.0 / 16.0, 14.0 / 16.0, 1.0, SHAPE_HEIGHT, 1.0))
+        private val SHAPE_FRONT_W = Shapes.or(SHAPE_BASE, Shapes.box(0.0, 2.0 / 16.0, 0.0, 2.0 / 16.0, SHAPE_HEIGHT, 1.0))
+        private val SHAPE_FRONT_E = Shapes.or(SHAPE_BASE, Shapes.box(14.0 / 16.0, 2.0 / 16.0, 0.0, 1.0, SHAPE_HEIGHT, 1.0))
     }
 
     init {
