@@ -26,9 +26,9 @@ import net.minecraftforge.fml.common.Mod
 import org.joml.Matrix4f
 import ru.lavafrai.svogame.score.SvoShopMod
 import ru.lavafrai.svogame.score.shop.CasinoOpeningPhase
-import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.pow
 
 @Mod.EventBusSubscriber(modid = SvoShopMod.MODID, value = [Dist.CLIENT], bus = Mod.EventBusSubscriber.Bus.FORGE)
@@ -49,11 +49,11 @@ object CasinoOpeningWorldRenderer {
         const val HEIGHT = 148.0f
         const val COLOR = 0xDD101014.toInt()
 
-        const val REEL_BACKGROUND_X = -120.0f
+        const val REEL_BACKGROUND_X = X
         const val REEL_BACKGROUND_Y = -52.0f
-        const val REEL_BACKGROUND_WIDTH = 240.0f
+        const val REEL_BACKGROUND_WIDTH = WIDTH
         const val REEL_BACKGROUND_HEIGHT = 30.0f
-        const val REEL_BACKGROUND_COLOR = 0xDD101014.toInt()
+        const val REEL_BACKGROUND_COLOR = 0x00101014.toInt()
 
         const val TITLE_Y = -72
         const val TEXT_COLOR = 0xFFFFFFFF.toInt()
@@ -61,7 +61,7 @@ object CasinoOpeningWorldRenderer {
 
     private object ReelLayout {
         const val VISIBLE_ITEMS = 5
-        const val BUFFER_ITEMS = 1
+        const val BUFFER_ITEMS = 2
         const val ITEM_SPACING = 40
         const val ICON_SIZE = 28.0f
         const val ICON_Y = -51.0f
@@ -69,6 +69,7 @@ object CasinoOpeningWorldRenderer {
         const val SPIN_STEP_MILLIS = 18.0
         const val WINNER_SCALE_BONUS = 0.85f
         const val MIN_DRAW_ALPHA = 0.02f
+        const val EDGE_FADE_WIDTH = 34.0f
 
         const val POINTER_X = 0.0f
         const val POINTER_Y = -18.0f
@@ -174,12 +175,24 @@ object CasinoOpeningWorldRenderer {
         val state = ReelState.from(opening, now)
         val renderStart = state.centerIndex - ReelLayout.VISIBLE_ITEMS / 2 - ReelLayout.BUFFER_ITEMS
         val renderCount = ReelLayout.VISIBLE_ITEMS + ReelLayout.BUFFER_ITEMS * 2
+        val reelClip = ClipRect(
+            left = PanelLayout.REEL_BACKGROUND_X,
+            top = PanelLayout.REEL_BACKGROUND_Y,
+            right = PanelLayout.REEL_BACKGROUND_X + PanelLayout.REEL_BACKGROUND_WIDTH,
+            bottom = PanelLayout.REEL_BACKGROUND_Y + PanelLayout.REEL_BACKGROUND_HEIGHT,
+        )
 
         for (slot in 0 until renderCount) {
             val logicalIndex = renderStart + slot
             val itemIndex = Math.floorMod(logicalIndex, items.size)
             val itemState = state.item(logicalIndex)
-            if (itemState.alpha <= ReelLayout.MIN_DRAW_ALPHA) {
+            val edgeFadeAlpha = if (itemState.clipToReel) {
+                reelClip.edgeFadeAlpha(itemState.centerX, ReelLayout.EDGE_FADE_WIDTH)
+            } else {
+                1.0f
+            }
+            val alpha = itemState.alpha * edgeFadeAlpha
+            if (alpha <= ReelLayout.MIN_DRAW_ALPHA) {
                 continue
             }
 
@@ -189,7 +202,8 @@ object CasinoOpeningWorldRenderer {
                 itemState.left,
                 itemState.top,
                 itemState.size,
-                itemState.alpha,
+                alpha,
+                reelClip.takeIf { itemState.clipToReel },
             )
         }
 
@@ -248,8 +262,9 @@ object CasinoOpeningWorldRenderer {
         y: Float,
         size: Float,
         alpha: Float,
+        clip: ClipRect? = null,
     ) {
-        if (renderAssetIcon(stack, context, x, y, size, alpha)) {
+        if (renderAssetIcon(stack, context, x, y, size, alpha, clip)) {
             return
         }
 
@@ -280,6 +295,7 @@ object CasinoOpeningWorldRenderer {
         y: Float,
         size: Float,
         alpha: Float,
+        clip: ClipRect? = null,
     ): Boolean {
         val state = ClientAssetIconCache.getOrSchedule(stack)
         val texture = when (state) {
@@ -287,7 +303,7 @@ object CasinoOpeningWorldRenderer {
             is AssetIconState.Ready -> state.texture
             AssetIconState.Failed -> ClientAssetIconCache.missingTexture
         }
-        renderTexturedQuad(context, texture, x, y, size, size, withAlpha(0x00FFFFFF, alpha))
+        renderTexturedQuad(context, texture, x, y, size, size, withAlpha(0x00FFFFFF, alpha), clip)
         return true
     }
 
@@ -315,7 +331,13 @@ object CasinoOpeningWorldRenderer {
         width: Float,
         height: Float,
         color: Int,
+        clip: ClipRect? = null,
     ) {
+        if (clip != null) {
+            renderTexturedQuadClipped(context, texture, x, y, width, height, color, clip)
+            return
+        }
+
         val consumer = context.buffer.getBuffer(RenderType.entityTranslucentEmissive(texture))
         val matrix = context.poseStack.last().pose()
         val normal = context.poseStack.last().normal()
@@ -327,6 +349,42 @@ object CasinoOpeningWorldRenderer {
         vertex(consumer, matrix, normal, x, y, 0.0f, 0.0f, 0.0f, color)
         vertex(consumer, matrix, normal, x + width, y, 0.0f, 1.0f, 0.0f, color)
         vertex(consumer, matrix, normal, x + width, y + height, 0.0f, 1.0f, 1.0f, color)
+    }
+
+    private fun renderTexturedQuadClipped(
+        context: RenderContext,
+        texture: ResourceLocation,
+        x: Float,
+        y: Float,
+        width: Float,
+        height: Float,
+        color: Int,
+        clip: ClipRect,
+    ) {
+        val clippedLeft = max(x, clip.left)
+        val clippedTop = max(y, clip.top)
+        val clippedRight = min(x + width, clip.right)
+        val clippedBottom = min(y + height, clip.bottom)
+        if (clippedLeft >= clippedRight || clippedTop >= clippedBottom) {
+            return
+        }
+
+        val u0 = (clippedLeft - x) / width
+        val u1 = (clippedRight - x) / width
+        val v0 = (clippedTop - y) / height
+        val v1 = (clippedBottom - y) / height
+        val consumer = context.buffer.getBuffer(RenderType.entityTranslucentEmissive(texture))
+        val matrix = context.poseStack.last().pose()
+        val normal = context.poseStack.last().normal()
+
+        vertex(consumer, matrix, normal, clippedLeft, clippedBottom, 0.0f, u0, v1, color)
+        vertex(consumer, matrix, normal, clippedRight, clippedBottom, 0.0f, u1, v1, color)
+        vertex(consumer, matrix, normal, clippedRight, clippedTop, 0.0f, u1, v0, color)
+        vertex(consumer, matrix, normal, clippedLeft, clippedTop, 0.0f, u0, v0, color)
+        vertex(consumer, matrix, normal, clippedLeft, clippedBottom, 0.0f, u0, v1, color)
+        vertex(consumer, matrix, normal, clippedLeft, clippedTop, 0.0f, u0, v0, color)
+        vertex(consumer, matrix, normal, clippedRight, clippedTop, 0.0f, u1, v0, color)
+        vertex(consumer, matrix, normal, clippedRight, clippedBottom, 0.0f, u1, v1, color)
     }
 
     private fun vertex(
@@ -423,6 +481,19 @@ object CasinoOpeningWorldRenderer {
         val itemRenderer: ItemRenderer,
     )
 
+    private data class ClipRect(
+        val left: Float,
+        val top: Float,
+        val right: Float,
+        val bottom: Float,
+    ) {
+        fun edgeFadeAlpha(centerX: Float, fadeWidth: Float): Float {
+            val leftFade = ((centerX - left) / fadeWidth).coerceIn(0.0f, 1.0f)
+            val rightFade = ((right - centerX) / fadeWidth).coerceIn(0.0f, 1.0f)
+            return min(leftFade, rightFade)
+        }
+    }
+
     private data class ReelState(
         val rawOffset: Double,
         val centerIndex: Int,
@@ -433,25 +504,19 @@ object CasinoOpeningWorldRenderer {
     ) {
         fun item(logicalIndex: Int): ReelItemState {
             val x = (logicalIndex * ReelLayout.ITEM_SPACING - rawOffset).toFloat()
-            val edgeAlpha = edgeAlpha(x)
             val isWinner = revealProgress > 0.0f && logicalIndex == winnerIndex
             val revealAlpha = if (revealProgress > 0.0f && !isWinner) 1.0f - revealEase else 1.0f
-            val alpha = edgeAlpha * revealAlpha
             val scale = if (isWinner) 1.0f + ReelLayout.WINNER_SCALE_BONUS * revealEase else 1.0f
             val size = ReelLayout.ICON_SIZE * scale
 
             return ReelItemState(
+                centerX = x,
                 left = x - size / 2.0f,
                 top = ReelLayout.ICON_Y - (size - ReelLayout.ICON_SIZE) / 2.0f,
                 size = size,
-                alpha = alpha,
+                alpha = revealAlpha,
+                clipToReel = !isWinner,
             )
-        }
-
-        private fun edgeAlpha(x: Float): Float {
-            val halfVisibleWidth = ReelLayout.ITEM_SPACING * (ReelLayout.VISIBLE_ITEMS / 2.0f)
-            val outsideVisible = (abs(x) - halfVisibleWidth).coerceAtLeast(0.0f)
-            return (1.0f - outsideVisible / ReelLayout.ITEM_SPACING).coerceIn(0.0f, 1.0f)
         }
 
         companion object {
@@ -503,9 +568,11 @@ object CasinoOpeningWorldRenderer {
     }
 
     private data class ReelItemState(
+        val centerX: Float,
         val left: Float,
         val top: Float,
         val size: Float,
         val alpha: Float,
+        val clipToReel: Boolean,
     )
 }
