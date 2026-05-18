@@ -25,6 +25,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent
 import net.minecraftforge.fml.common.Mod
 import org.joml.Matrix4f
 import ru.lavafrai.svogame.score.SvoShopMod
+import ru.lavafrai.svogame.score.items.NetworkAssetIconItem
 import ru.lavafrai.svogame.score.shop.CasinoOpeningPhase
 import kotlin.math.floor
 import kotlin.math.max
@@ -57,6 +58,14 @@ object CasinoOpeningWorldRenderer {
 
         const val TITLE_Y = -72
         const val TEXT_COLOR = 0xFFFFFFFF.toInt()
+    }
+
+    private object LayerLayout {
+        const val PANEL_Z = 0.08f
+        const val REEL_BACKGROUND_Z = 0.06f
+        const val ICON_Z = -0.04f
+        const val TEXT_Z = -0.08f
+        const val POINTER_Z = -0.10f
     }
 
     private object ReelLayout {
@@ -145,7 +154,7 @@ object CasinoOpeningWorldRenderer {
         val snapshot = opening.snapshot
         val now = opening.estimatedServerNow(Util.getMillis())
 
-        renderPanel(context, PanelLayout.X, PanelLayout.Y, PanelLayout.WIDTH, PanelLayout.HEIGHT, PanelLayout.COLOR)
+        renderPanel(context, PanelLayout.X, PanelLayout.Y, PanelLayout.WIDTH, PanelLayout.HEIGHT, PanelLayout.COLOR, LayerLayout.PANEL_Z)
         renderPanel(
             context,
             PanelLayout.REEL_BACKGROUND_X,
@@ -153,7 +162,9 @@ object CasinoOpeningWorldRenderer {
             PanelLayout.REEL_BACKGROUND_WIDTH,
             PanelLayout.REEL_BACKGROUND_HEIGHT,
             PanelLayout.REEL_BACKGROUND_COLOR,
+            LayerLayout.REEL_BACKGROUND_Z,
         )
+        context.buffer.endBatch()
         drawCentered(
             context,
             Component.translatable("gui.svoshop.casino.opening.title", snapshot.openerName),
@@ -269,7 +280,7 @@ object CasinoOpeningWorldRenderer {
         }
 
         context.poseStack.pushPose()
-        context.poseStack.translate(x, y, 0.0f)
+        context.poseStack.translate(x, y, LayerLayout.ICON_Z)
         context.poseStack.scale(size, size, size)
         Lighting.setupForFlatItems()
         RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, alpha)
@@ -297,30 +308,34 @@ object CasinoOpeningWorldRenderer {
         alpha: Float,
         clip: ClipRect? = null,
     ): Boolean {
+        if (NetworkAssetIconItem.iconTag(stack) == null) {
+            return false
+        }
+
         val state = ClientAssetIconCache.getOrSchedule(stack)
         val texture = when (state) {
             AssetIconState.Loading -> ClientAssetIconCache.loadingTexture
             is AssetIconState.Ready -> state.texture
             AssetIconState.Failed -> ClientAssetIconCache.missingTexture
         }
-        renderTexturedQuad(context, texture, x, y, size, size, withAlpha(0x00FFFFFF, alpha), clip)
+        renderTexturedQuad(context, texture, x, y, size, size, withAlpha(0x00FFFFFF, alpha), clip, LayerLayout.ICON_Z)
         return true
     }
 
-    private fun renderPanel(context: RenderContext, x: Float, y: Float, width: Float, height: Float, color: Int) {
-        renderTexturedQuad(context, whiteTexture, x, y, width, height, color)
+    private fun renderPanel(context: RenderContext, x: Float, y: Float, width: Float, height: Float, color: Int, z: Float) {
+        renderTexturedQuad(context, whiteTexture, x, y, width, height, color, z = z)
     }
 
     private fun renderTriangle(context: RenderContext, centerX: Float, y: Float, size: Float, color: Int) {
         val consumer = context.buffer.getBuffer(RenderType.entityTranslucentEmissive(whiteTexture))
         val matrix = context.poseStack.last().pose()
         val normal = context.poseStack.last().normal()
-        vertex(consumer, matrix, normal, centerX, y, 0.0f, 0.5f, 0.0f, color)
-        vertex(consumer, matrix, normal, centerX + size, y + size, 0.0f, 1.0f, 1.0f, color)
-        vertex(consumer, matrix, normal, centerX - size, y + size, 0.0f, 0.0f, 1.0f, color)
-        vertex(consumer, matrix, normal, centerX, y, 0.0f, 0.5f, 0.0f, color)
-        vertex(consumer, matrix, normal, centerX - size, y + size, 0.0f, 0.0f, 1.0f, color)
-        vertex(consumer, matrix, normal, centerX + size, y + size, 0.0f, 1.0f, 1.0f, color)
+        vertex(consumer, matrix, normal, centerX, y, LayerLayout.POINTER_Z, 0.5f, 0.0f, color)
+        vertex(consumer, matrix, normal, centerX + size, y + size, LayerLayout.POINTER_Z, 1.0f, 1.0f, color)
+        vertex(consumer, matrix, normal, centerX - size, y + size, LayerLayout.POINTER_Z, 0.0f, 1.0f, color)
+        vertex(consumer, matrix, normal, centerX, y, LayerLayout.POINTER_Z, 0.5f, 0.0f, color)
+        vertex(consumer, matrix, normal, centerX - size, y + size, LayerLayout.POINTER_Z, 0.0f, 1.0f, color)
+        vertex(consumer, matrix, normal, centerX + size, y + size, LayerLayout.POINTER_Z, 1.0f, 1.0f, color)
     }
 
     private fun renderTexturedQuad(
@@ -332,23 +347,24 @@ object CasinoOpeningWorldRenderer {
         height: Float,
         color: Int,
         clip: ClipRect? = null,
+        z: Float = 0.0f,
     ) {
         if (clip != null) {
-            renderTexturedQuadClipped(context, texture, x, y, width, height, color, clip)
+            renderTexturedQuadClipped(context, texture, x, y, width, height, color, clip, z)
             return
         }
 
         val consumer = context.buffer.getBuffer(RenderType.entityTranslucentEmissive(texture))
         val matrix = context.poseStack.last().pose()
         val normal = context.poseStack.last().normal()
-        vertex(consumer, matrix, normal, x, y + height, 0.0f, 0.0f, 1.0f, color)
-        vertex(consumer, matrix, normal, x + width, y + height, 0.0f, 1.0f, 1.0f, color)
-        vertex(consumer, matrix, normal, x + width, y, 0.0f, 1.0f, 0.0f, color)
-        vertex(consumer, matrix, normal, x, y, 0.0f, 0.0f, 0.0f, color)
-        vertex(consumer, matrix, normal, x, y + height, 0.0f, 0.0f, 1.0f, color)
-        vertex(consumer, matrix, normal, x, y, 0.0f, 0.0f, 0.0f, color)
-        vertex(consumer, matrix, normal, x + width, y, 0.0f, 1.0f, 0.0f, color)
-        vertex(consumer, matrix, normal, x + width, y + height, 0.0f, 1.0f, 1.0f, color)
+        vertex(consumer, matrix, normal, x, y + height, z, 0.0f, 1.0f, color)
+        vertex(consumer, matrix, normal, x + width, y + height, z, 1.0f, 1.0f, color)
+        vertex(consumer, matrix, normal, x + width, y, z, 1.0f, 0.0f, color)
+        vertex(consumer, matrix, normal, x, y, z, 0.0f, 0.0f, color)
+        vertex(consumer, matrix, normal, x, y + height, z, 0.0f, 1.0f, color)
+        vertex(consumer, matrix, normal, x, y, z, 0.0f, 0.0f, color)
+        vertex(consumer, matrix, normal, x + width, y, z, 1.0f, 0.0f, color)
+        vertex(consumer, matrix, normal, x + width, y + height, z, 1.0f, 1.0f, color)
     }
 
     private fun renderTexturedQuadClipped(
@@ -360,6 +376,7 @@ object CasinoOpeningWorldRenderer {
         height: Float,
         color: Int,
         clip: ClipRect,
+        z: Float,
     ) {
         val clippedLeft = max(x, clip.left)
         val clippedTop = max(y, clip.top)
@@ -377,14 +394,14 @@ object CasinoOpeningWorldRenderer {
         val matrix = context.poseStack.last().pose()
         val normal = context.poseStack.last().normal()
 
-        vertex(consumer, matrix, normal, clippedLeft, clippedBottom, 0.0f, u0, v1, color)
-        vertex(consumer, matrix, normal, clippedRight, clippedBottom, 0.0f, u1, v1, color)
-        vertex(consumer, matrix, normal, clippedRight, clippedTop, 0.0f, u1, v0, color)
-        vertex(consumer, matrix, normal, clippedLeft, clippedTop, 0.0f, u0, v0, color)
-        vertex(consumer, matrix, normal, clippedLeft, clippedBottom, 0.0f, u0, v1, color)
-        vertex(consumer, matrix, normal, clippedLeft, clippedTop, 0.0f, u0, v0, color)
-        vertex(consumer, matrix, normal, clippedRight, clippedTop, 0.0f, u1, v0, color)
-        vertex(consumer, matrix, normal, clippedRight, clippedBottom, 0.0f, u1, v1, color)
+        vertex(consumer, matrix, normal, clippedLeft, clippedBottom, z, u0, v1, color)
+        vertex(consumer, matrix, normal, clippedRight, clippedBottom, z, u1, v1, color)
+        vertex(consumer, matrix, normal, clippedRight, clippedTop, z, u1, v0, color)
+        vertex(consumer, matrix, normal, clippedLeft, clippedTop, z, u0, v0, color)
+        vertex(consumer, matrix, normal, clippedLeft, clippedBottom, z, u0, v1, color)
+        vertex(consumer, matrix, normal, clippedLeft, clippedTop, z, u0, v0, color)
+        vertex(consumer, matrix, normal, clippedRight, clippedTop, z, u1, v0, color)
+        vertex(consumer, matrix, normal, clippedRight, clippedBottom, z, u1, v1, color)
     }
 
     private fun vertex(
@@ -409,6 +426,8 @@ object CasinoOpeningWorldRenderer {
 
     private fun drawCentered(context: RenderContext, text: Component, y: Int, color: Int) {
         val width = context.font.width(text)
+        context.poseStack.pushPose()
+        context.poseStack.translate(0.0f, 0.0f, LayerLayout.TEXT_Z)
         context.font.drawInBatch(
             text,
             (-width / 2).toFloat(),
@@ -417,19 +436,22 @@ object CasinoOpeningWorldRenderer {
             false,
             context.poseStack.last().pose(),
             context.buffer,
-            Font.DisplayMode.NORMAL,
+            Font.DisplayMode.SEE_THROUGH,
             0,
             LightTexture.FULL_BRIGHT,
         )
+        context.poseStack.popPose()
     }
 
     private fun beginOverlayRender() {
         RenderSystem.enableBlend()
         RenderSystem.defaultBlendFunc()
         RenderSystem.disableDepthTest()
+        RenderSystem.depthMask(false)
     }
 
     private fun endOverlayRender() {
+        RenderSystem.depthMask(true)
         RenderSystem.enableDepthTest()
         RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f)
     }
@@ -476,7 +498,7 @@ object CasinoOpeningWorldRenderer {
 
     private data class RenderContext(
         val poseStack: PoseStack,
-        val buffer: MultiBufferSource,
+        val buffer: MultiBufferSource.BufferSource,
         val font: Font,
         val itemRenderer: ItemRenderer,
     )
