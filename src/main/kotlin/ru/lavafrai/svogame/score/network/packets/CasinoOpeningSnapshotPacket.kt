@@ -1,6 +1,5 @@
 package ru.lavafrai.svogame.score.network.packets
 
-import net.minecraft.client.Minecraft
 import net.minecraft.network.FriendlyByteBuf
 import net.minecraftforge.network.NetworkEvent
 import ru.lavafrai.svogame.score.client.CasinoOpeningClientState
@@ -30,6 +29,7 @@ class CasinoOpeningSnapshotPacket(val snapshot: CasinoOpeningSnapshot) {
             snapshot.reelItems.forEach { item ->
                 buffer.writeItem(item.icon)
                 buffer.writeComponent(item.name)
+                buffer.writeNullable(item.rarity) { inner, value -> inner.writeUtf(value) }
             }
             buffer.writeInt(snapshot.winnerIndex)
             buffer.writeNullable(snapshot.result) { buf, result ->
@@ -56,7 +56,13 @@ class CasinoOpeningSnapshotPacket(val snapshot: CasinoOpeningSnapshot) {
             val endsAtMillis = buffer.readLong()
             val reelItems = buildList {
                 repeat(buffer.readInt()) {
-                    add(CasinoOpeningReelItem(buffer.readItem(), buffer.readComponent()))
+                    add(
+                        CasinoOpeningReelItem(
+                            icon = buffer.readItem(),
+                            name = buffer.readComponent(),
+                            rarity = buffer.readNullable { inner -> inner.readUtf() },
+                        )
+                    )
                 }
             }
             val winnerIndex = buffer.readInt()

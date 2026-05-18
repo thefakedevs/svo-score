@@ -33,6 +33,7 @@ enum class CasinoOpeningPhase {
 data class CasinoOpeningReelItem(
     val icon: ItemStack,
     val name: Component,
+    val rarity: String? = null,
 )
 
 data class CasinoOpeningResultDisplay(

@@ -160,13 +160,13 @@ object CasinoOpeningService {
         val source = drops
             .takeIf { it.isNotEmpty() }
             ?.map { drop ->
-                val name = Component.literal(drop.rewardDisplayName)
-                CasinoOpeningReelItem(
-                icon = BackendLootboxService.rewardIcon(drop.rewardAssetKey, drop.rewardDisplayName, drop.rewardAssetDefinitionId),
-                    name = name,
+                reelItem(
+                    assetKey = drop.rewardAssetKey,
+                    displayName = drop.rewardDisplayName,
+                    assetDefinitionId = drop.rewardAssetDefinitionId,
                 )
             }
-            ?: listOf(CasinoOpeningReelItem(BackendLootboxService.rewardIcon(lootbox.assetKey, lootbox.displayName), Component.literal(lootbox.displayName)))
+            ?: listOf(reelItem(lootbox.assetKey, lootbox.displayName))
 
         return List(INITIAL_REEL_SIZE) { index -> source[index % source.size] }
     }
@@ -174,27 +174,46 @@ object CasinoOpeningService {
     private fun finalReel(result: BackendLootboxService.BackendOpenResult): List<CasinoOpeningReelItem> {
         val source = result.feed.takeIf { it.isNotEmpty() } ?: listOf(result.selectedReward)
         val feed = source.map { reward ->
-            CasinoOpeningReelItem(
-                icon = BackendLootboxService.rewardIcon(reward.assetKey, reward.displayName),
-                name = Component.literal(reward.displayName),
-            )
+            reelItem(reward)
         }.toMutableList()
 
         val minimumSize = max(result.winnerIndex + 1, result.feed.size).coerceAtLeast(1)
         while (feed.size < minimumSize) {
             val next = source[feed.size % source.size]
-            feed += CasinoOpeningReelItem(
-                icon = BackendLootboxService.rewardIcon(next.assetKey, next.displayName),
-                name = Component.literal(next.displayName),
-            )
+            feed += reelItem(next)
         }
 
         val winnerIndex = result.winnerIndex.coerceIn(0, feed.lastIndex)
-        feed[winnerIndex] = CasinoOpeningReelItem(
-            icon = BackendLootboxService.rewardIcon(result.selectedReward.assetKey, result.selectedReward.displayName),
-            name = Component.literal(result.selectedReward.displayName),
-        )
+        feed[winnerIndex] = reelItem(result.selectedReward)
         return feed
+    }
+
+    private fun reelItem(reward: BackendLootboxService.BackendLootboxReward): CasinoOpeningReelItem {
+        return reelItem(
+            assetKey = reward.assetKey,
+            displayName = reward.displayName,
+            rarity = reward.rarity,
+        )
+    }
+
+    private fun reelItem(
+        assetKey: String,
+        displayName: String,
+        assetDefinitionId: String? = null,
+        rarity: String? = BackendInventoryService.assetRarityByKey(assetKey),
+    ): CasinoOpeningReelItem {
+        return CasinoOpeningReelItem(
+            icon = BackendLootboxService.rewardIcon(assetKey, displayName, assetDefinitionId),
+            name = Component.literal(displayName),
+            rarity = normalizeRarity(rarity),
+        )
+    }
+
+    private fun normalizeRarity(value: String?): String? {
+        return when (value?.lowercase()) {
+            "common", "rare", "legendary" -> value.lowercase()
+            else -> null
+        }
     }
 
     private fun resultDisplay(result: BackendLootboxService.BackendOpenResult): CasinoOpeningResultDisplay {
