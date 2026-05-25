@@ -29,6 +29,7 @@ import org.joml.Matrix4f
 import ru.lavafrai.svogame.score.SvoShopMod
 import ru.lavafrai.svogame.score.items.NetworkAssetIconItem
 import ru.lavafrai.svogame.score.shop.CasinoOpeningPhase
+import ru.lavafrai.svogame.score.shop.CasinoOpeningReelItem
 import ru.lavafrai.svogame.score.shop.CasinoOpeningSnapshot
 import kotlin.math.floor
 import kotlin.math.max
@@ -68,11 +69,12 @@ object CasinoOpeningWorldRenderer {
     }
 
     private object LayerLayout {
+        const val DEPTH_OCCLUDER_Z = 0.07f
         const val PANEL_Z = 0.08f
-        const val REEL_BACKGROUND_Z = 0.06f
-        const val ICON_Z = -0.04f
-        const val TEXT_Z = -0.08f
-        const val POINTER_Z = -0.10f
+        const val REEL_BACKGROUND_Z = 0.09f
+        const val ICON_Z = 0.12f
+        const val TEXT_Z = 0.42f
+        const val POINTER_Z = 0.44f
     }
 
     private object ReelLayout {
@@ -94,6 +96,14 @@ object CasinoOpeningWorldRenderer {
         const val POINTER_SIZE = 8.0f
         const val POINTER_COLOR = 0xFFFF5555.toInt()
         const val POINTER_FADE_DURATION_MILLIS = 800.0
+
+        const val AMOUNT_TEXT_SCALE = 0.72f
+        const val AMOUNT_TEXT_PADDING = 1.5f
+        const val AMOUNT_TEXT_COLOR = 0xFFFFFFFF.toInt()
+
+        const val LABEL_Y = 4
+        const val LABEL_SCALE = 0.78f
+        const val LABEL_MAX_WIDTH = 220
     }
 
     private object ResultLayout {
@@ -180,6 +190,8 @@ object CasinoOpeningWorldRenderer {
 
         renderReel(opening, context, now)
         renderResultText(opening, context)
+        context.buffer.endBatch()
+        renderPanelDepthOccluder(context)
     }
 
     private fun renderReel(opening: ClientOpening, context: RenderContext, now: Long) {
@@ -261,6 +273,25 @@ object CasinoOpeningWorldRenderer {
                 reelClip.takeIf { itemState.clipToReel },
             )
         }
+        context.buffer.endBatch()
+
+        visibleItems.forEach { visible ->
+            val item = items[visible.itemIndex]
+            val amount = item.amount?.takeIf { it > 1 } ?: return@forEach
+            val itemState = visible.state
+            val amountAlpha = visible.alpha * (1.0f - state.revealEase)
+            if (amountAlpha <= ReelLayout.MIN_DRAW_ALPHA) {
+                return@forEach
+            }
+            drawItemAmount(
+                context,
+                "x$amount",
+                itemState.left,
+                itemState.top,
+                itemState.size,
+                amountAlpha,
+            )
+        }
 
         renderTriangle(
             context,
@@ -268,6 +299,31 @@ object CasinoOpeningWorldRenderer {
             ReelLayout.POINTER_Y,
             ReelLayout.POINTER_SIZE,
             withAlpha(ReelLayout.POINTER_COLOR, state.pointerAlpha),
+        )
+        renderPointedItemText(snapshot, items, state, context)
+    }
+
+    private fun renderPointedItemText(
+        snapshot: CasinoOpeningSnapshot,
+        items: List<CasinoOpeningReelItem>,
+        state: ReelState,
+        context: RenderContext,
+    ) {
+        val isReveal = snapshot.phase == CasinoOpeningPhase.REVEAL || snapshot.phase == CasinoOpeningPhase.FADING
+        val text = snapshot.result
+            ?.takeIf { isReveal }
+            ?.name
+            ?: items[Math.floorMod(state.pointedIndex, items.size)].name
+        val scale = lerp(ReelLayout.LABEL_SCALE, 1.08f, state.revealEase)
+        val y = lerp(ReelLayout.LABEL_Y.toFloat(), ResultLayout.NAME_Y.toFloat(), state.revealEase).toInt()
+        drawCenteredFit(
+            context,
+            text,
+            y,
+            ReelLayout.LABEL_MAX_WIDTH,
+            PanelLayout.TEXT_COLOR,
+            scale = scale,
+            shadow = false,
         )
     }
 
@@ -279,15 +335,14 @@ object CasinoOpeningWorldRenderer {
 
         val result = snapshot.result ?: return
         val isDuplicate = result.duplicateText != null
-        drawCentered(context, result.name, ResultLayout.NAME_Y, PanelLayout.TEXT_COLOR, scale = 1.08f, shadow = true)
         var nextLineY = ResultLayout.RARITY_Y
         if (isDuplicate) {
             result.duplicateText?.let {
-                drawCentered(context, it, nextLineY, ResultLayout.DUPLICATE_COLOR, shadow = true)
+                drawCentered(context, it, nextLineY, ResultLayout.DUPLICATE_COLOR)
                 nextLineY += ResultLayout.LINE_STEP
             }
             result.compensationText?.let {
-                drawCentered(context, it, nextLineY, ResultLayout.COMPENSATION_COLOR, shadow = true)
+                drawCentered(context, it, nextLineY, ResultLayout.COMPENSATION_COLOR)
             }
             return
         }
@@ -298,22 +353,37 @@ object CasinoOpeningWorldRenderer {
                 Component.translatable("gui.svoshop.casino.opening.rarity.$rarity"),
                 nextLineY,
                 accentColor(rarity),
-                shadow = true,
             )
             nextLineY += ResultLayout.LINE_STEP
         }
         result.duplicateText?.let {
-            drawCentered(context, it, nextLineY, ResultLayout.DUPLICATE_COLOR, shadow = true)
+            drawCentered(context, it, nextLineY, ResultLayout.DUPLICATE_COLOR)
             nextLineY += ResultLayout.LINE_STEP
         }
         result.compensationText?.let {
-            drawCentered(context, it, nextLineY, ResultLayout.COMPENSATION_COLOR, shadow = true)
+            drawCentered(context, it, nextLineY, ResultLayout.COMPENSATION_COLOR)
         }
     }
 
     private fun renderOpeningPanel(context: RenderContext) {
         renderPanel(context, PanelLayout.X, PanelLayout.Y, PanelLayout.WIDTH, PanelLayout.HEIGHT, PanelLayout.COLOR, LayerLayout.PANEL_Z)
         renderFrame(context, PanelLayout.X, PanelLayout.Y, PanelLayout.WIDTH, PanelLayout.HEIGHT, PanelLayout.BORDER_COLOR, LayerLayout.REEL_BACKGROUND_Z)
+    }
+
+    private fun renderPanelDepthOccluder(context: RenderContext) {
+        RenderSystem.colorMask(false, false, false, false)
+        renderSolidTexturedQuad(
+            context,
+            whiteTexture,
+            PanelLayout.X,
+            PanelLayout.Y,
+            PanelLayout.WIDTH,
+            PanelLayout.HEIGHT,
+            0xFFFFFFFF.toInt(),
+            LayerLayout.DEPTH_OCCLUDER_Z,
+        )
+        context.buffer.endBatch()
+        RenderSystem.colorMask(true, true, true, true)
     }
 
     private fun renderItemCard(
@@ -486,9 +556,7 @@ object CasinoOpeningWorldRenderer {
         vertex(consumer, matrix, normal, centerX, y, LayerLayout.POINTER_Z, 0.5f, 0.0f, color)
         vertex(consumer, matrix, normal, centerX + size, y + size, LayerLayout.POINTER_Z, 1.0f, 1.0f, color)
         vertex(consumer, matrix, normal, centerX - size, y + size, LayerLayout.POINTER_Z, 0.0f, 1.0f, color)
-        vertex(consumer, matrix, normal, centerX, y, LayerLayout.POINTER_Z, 0.5f, 0.0f, color)
         vertex(consumer, matrix, normal, centerX - size, y + size, LayerLayout.POINTER_Z, 0.0f, 1.0f, color)
-        vertex(consumer, matrix, normal, centerX + size, y + size, LayerLayout.POINTER_Z, 1.0f, 1.0f, color)
     }
 
     private fun renderTexturedQuad(
@@ -508,6 +576,29 @@ object CasinoOpeningWorldRenderer {
         }
 
         val consumer = context.buffer.getBuffer(RenderType.entityTranslucentEmissive(texture))
+        val matrix = context.poseStack.last().pose()
+        val normal = context.poseStack.last().normal()
+        vertex(consumer, matrix, normal, x, y + height, z, 0.0f, 1.0f, color)
+        vertex(consumer, matrix, normal, x + width, y + height, z, 1.0f, 1.0f, color)
+        vertex(consumer, matrix, normal, x + width, y, z, 1.0f, 0.0f, color)
+        vertex(consumer, matrix, normal, x, y, z, 0.0f, 0.0f, color)
+        vertex(consumer, matrix, normal, x, y + height, z, 0.0f, 1.0f, color)
+        vertex(consumer, matrix, normal, x, y, z, 0.0f, 0.0f, color)
+        vertex(consumer, matrix, normal, x + width, y, z, 1.0f, 0.0f, color)
+        vertex(consumer, matrix, normal, x + width, y + height, z, 1.0f, 1.0f, color)
+    }
+
+    private fun renderSolidTexturedQuad(
+        context: RenderContext,
+        texture: ResourceLocation,
+        x: Float,
+        y: Float,
+        width: Float,
+        height: Float,
+        color: Int,
+        z: Float,
+    ) {
+        val consumer = context.buffer.getBuffer(RenderType.entitySolid(texture))
         val matrix = context.poseStack.last().pose()
         val normal = context.poseStack.last().normal()
         vertex(consumer, matrix, normal, x, y + height, z, 0.0f, 1.0f, color)
@@ -627,7 +718,59 @@ object CasinoOpeningWorldRenderer {
             shadow,
             context.poseStack.last().pose(),
             context.buffer,
-            Font.DisplayMode.SEE_THROUGH,
+            Font.DisplayMode.NORMAL,
+            0,
+            LightTexture.FULL_BRIGHT,
+        )
+        context.poseStack.popPose()
+    }
+
+    private fun drawCenteredFit(
+        context: RenderContext,
+        text: Component,
+        y: Int,
+        maxWidth: Int,
+        color: Int,
+        scale: Float = 1.0f,
+        shadow: Boolean = false,
+    ) {
+        val width = context.font.width(text)
+        if (width <= 0) {
+            return
+        }
+        val effectiveScale = if (width * scale <= maxWidth) {
+            scale
+        } else {
+            (maxWidth / width.toFloat()).coerceAtMost(scale)
+        }
+        drawCentered(context, text, y, color, effectiveScale, shadow)
+    }
+
+    private fun drawItemAmount(
+        context: RenderContext,
+        text: String,
+        x: Float,
+        y: Float,
+        size: Float,
+        alpha: Float,
+    ) {
+        val scale = ReelLayout.AMOUNT_TEXT_SCALE
+        val width = context.font.width(text) * scale
+        val textX = x + size - width - ReelLayout.AMOUNT_TEXT_PADDING
+        val textY = y + size - context.font.lineHeight * scale + ReelLayout.AMOUNT_TEXT_PADDING
+
+        context.poseStack.pushPose()
+        context.poseStack.translate(textX, textY, LayerLayout.TEXT_Z)
+        context.poseStack.scale(scale, scale, 1.0f)
+        context.font.drawInBatch(
+            text,
+            0.0f,
+            0.0f,
+            withAlpha(ReelLayout.AMOUNT_TEXT_COLOR, alpha),
+            false,
+            context.poseStack.last().pose(),
+            context.buffer,
+            Font.DisplayMode.NORMAL,
             0,
             LightTexture.FULL_BRIGHT,
         )
@@ -637,8 +780,8 @@ object CasinoOpeningWorldRenderer {
     private fun beginOverlayRender() {
         RenderSystem.enableBlend()
         RenderSystem.defaultBlendFunc()
-        RenderSystem.disableDepthTest()
-        RenderSystem.depthMask(false)
+        RenderSystem.enableDepthTest()
+        RenderSystem.depthMask(true)
     }
 
     private fun endOverlayRender() {
@@ -783,6 +926,7 @@ object CasinoOpeningWorldRenderer {
         val revealEase: Float,
         val pointerAlpha: Float,
         val winnerIndex: Int,
+        val pointedIndex: Int,
     ) {
         fun item(logicalIndex: Int): ReelItemState {
             val x = (logicalIndex * ReelLayout.ITEM_SPACING - rawOffset).toFloat()
@@ -822,6 +966,7 @@ object CasinoOpeningWorldRenderer {
                     revealEase = easeOutCubic(revealProgress),
                     pointerAlpha = pointerAlpha(opening, now),
                     winnerIndex = snapshot.winnerIndex,
+                    pointedIndex = floor((rawOffset + ReelLayout.ITEM_SPACING / 2.0) / ReelLayout.ITEM_SPACING).toInt(),
                 )
             }
 

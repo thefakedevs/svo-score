@@ -19,6 +19,7 @@ import ru.lavafrai.svogame.score.blocks.SvoShopBlock
 import ru.lavafrai.svogame.score.blocks.SvoShopBlockEntity
 import ru.lavafrai.svogame.score.gui.CasinoMenu
 import ru.lavafrai.svogame.score.gui.SvoShopMenu
+import ru.lavafrai.svogame.score.items.CasinoBlockItem
 import ru.lavafrai.svogame.score.items.NetworkAssetIconItem
 import thedarkcolour.kotlinforforge.forge.registerObject
 
@@ -32,7 +33,7 @@ object Registration {
     val SVO_SHOP_BLOCK by BLOCKS.registerObject("svo_shop") { SvoShopBlock() }
     val SVO_SHOP_ITEM by ITEMS.registerObject("svo_shop") { BlockItem(SVO_SHOP_BLOCK, Item.Properties()) }
     val CASINO_BLOCK by BLOCKS.registerObject("casino") { CasinoBlock() }
-    val CASINO_ITEM by ITEMS.registerObject("casino") { BlockItem(CASINO_BLOCK, Item.Properties()) }
+    val CASINO_ITEM by ITEMS.registerObject("casino") { CasinoBlockItem(CASINO_BLOCK, Item.Properties()) }
     val ASSET_ICON_ITEM by ITEMS.registerObject("asset_icon") { NetworkAssetIconItem(Item.Properties()) }
     val SVO_SHOP_BE: BlockEntityType<SvoShopBlockEntity> by BLOCK_ENTITIES.registerObject("svo_shop") {
         BlockEntityType.Builder.of(::SvoShopBlockEntity, SVO_SHOP_BLOCK).build(null)

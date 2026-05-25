@@ -164,6 +164,7 @@ object CasinoOpeningService {
                     assetKey = drop.rewardAssetKey,
                     displayName = drop.rewardDisplayName,
                     assetDefinitionId = drop.rewardAssetDefinitionId,
+                    amount = drop.amount,
                 )
             }
             ?: listOf(reelItem(lootbox.assetKey, lootbox.displayName))
@@ -193,6 +194,7 @@ object CasinoOpeningService {
             assetKey = reward.assetKey,
             displayName = reward.displayName,
             rarity = reward.rarity,
+            amount = reward.amount,
         )
     }
 
@@ -201,11 +203,13 @@ object CasinoOpeningService {
         displayName: String,
         assetDefinitionId: String? = null,
         rarity: String? = BackendInventoryService.assetRarityByKey(assetKey),
+        amount: Int? = null,
     ): CasinoOpeningReelItem {
         return CasinoOpeningReelItem(
             icon = BackendLootboxService.rewardIcon(assetKey, displayName, assetDefinitionId),
             name = Component.literal(displayName),
             rarity = normalizeRarity(rarity),
+            amount = amount,
         )
     }
 

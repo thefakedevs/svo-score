@@ -38,10 +38,34 @@ class CasinoBlock : Block(
     companion object {
         val FACING: DirectionProperty = BlockStateProperties.HORIZONTAL_FACING
 
-        private val SHAPE_FRONT_N = Shapes.box(0.1, 0.0, 0.2, 0.9, 1.5, 1.0)
-        private val SHAPE_FRONT_S = Shapes.box(0.1, 0.0, 0.0, 0.9, 1.5, 0.8)
-        private val SHAPE_FRONT_W = Shapes.box(0.2, 0.0, 0.1, 1.0, 1.5, 0.9)
-        private val SHAPE_FRONT_E = Shapes.box(0.0, 0.0, 0.1, 0.8, 1.5, 0.9)
+        private val SHAPE_NORTH = Shapes.or(
+            Shapes.box(0.125, 0.0, 0.1875, 0.875, 0.25, 1.0),
+            Shapes.box(0.125, 0.25, 0.1875, 0.875, 0.8125, 1.0),
+            Shapes.box(0.125, 0.8125, 0.5625, 0.875, 1.625, 1.0),
+            Shapes.box(0.125, 0.8125, 0.125, 0.875, 0.9375, 0.5625),
+            Shapes.box(0.125, 0.75, 0.3125, 0.875, 1.5625, 0.75),
+        )
+        private val SHAPE_SOUTH = Shapes.or(
+            Shapes.box(0.125, 0.0, 0.0, 0.875, 0.25, 0.8125),
+            Shapes.box(0.125, 0.25, 0.0, 0.875, 0.8125, 0.8125),
+            Shapes.box(0.125, 0.8125, 0.0, 0.875, 1.625, 0.4375),
+            Shapes.box(0.125, 0.8125, 0.4375, 0.875, 0.9375, 0.875),
+            Shapes.box(0.125, 0.75, 0.25, 0.875, 1.5625, 0.6875),
+        )
+        private val SHAPE_WEST = Shapes.or(
+            Shapes.box(0.1875, 0.0, 0.125, 1.0, 0.25, 0.875),
+            Shapes.box(0.1875, 0.25, 0.125, 1.0, 0.8125, 0.875),
+            Shapes.box(0.5625, 0.8125, 0.125, 1.0, 1.625, 0.875),
+            Shapes.box(0.125, 0.8125, 0.125, 0.5625, 0.9375, 0.875),
+            Shapes.box(0.3125, 0.75, 0.125, 0.75, 1.5625, 0.875),
+        )
+        private val SHAPE_EAST = Shapes.or(
+            Shapes.box(0.0, 0.0, 0.125, 0.8125, 0.25, 0.875),
+            Shapes.box(0.0, 0.25, 0.125, 0.8125, 0.8125, 0.875),
+            Shapes.box(0.0, 0.8125, 0.125, 0.4375, 1.625, 0.875),
+            Shapes.box(0.4375, 0.8125, 0.125, 0.875, 0.9375, 0.875),
+            Shapes.box(0.25, 0.75, 0.125, 0.6875, 1.5625, 0.875),
+        )
     }
 
     init {
@@ -93,11 +117,21 @@ class CasinoBlock : Block(
     @Suppress("DEPRECATION")
     override fun getShape(state: BlockState, level: BlockGetter, pos: BlockPos, context: CollisionContext): VoxelShape {
         return when (state.getValue(FACING)) {
-            Direction.NORTH -> SHAPE_FRONT_N
-            Direction.SOUTH -> SHAPE_FRONT_S
-            Direction.WEST -> SHAPE_FRONT_W
-            Direction.EAST -> SHAPE_FRONT_E
-            else -> SHAPE_FRONT_N
+            Direction.NORTH -> SHAPE_NORTH
+            Direction.SOUTH -> SHAPE_SOUTH
+            Direction.WEST -> SHAPE_WEST
+            Direction.EAST -> SHAPE_EAST
+            else -> SHAPE_NORTH
         }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun getCollisionShape(state: BlockState, level: BlockGetter, pos: BlockPos, context: CollisionContext): VoxelShape {
+        return getShape(state, level, pos, context)
+    }
+
+    @Suppress("DEPRECATION")
+    override fun getOcclusionShape(state: BlockState, level: BlockGetter, pos: BlockPos): VoxelShape {
+        return Shapes.empty()
     }
 }

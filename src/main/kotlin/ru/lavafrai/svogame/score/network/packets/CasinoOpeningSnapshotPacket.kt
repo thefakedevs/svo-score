@@ -30,6 +30,7 @@ class CasinoOpeningSnapshotPacket(val snapshot: CasinoOpeningSnapshot) {
                 buffer.writeItem(item.icon)
                 buffer.writeComponent(item.name)
                 buffer.writeNullable(item.rarity) { inner, value -> inner.writeUtf(value) }
+                buffer.writeNullable(item.amount) { inner, value -> inner.writeInt(value) }
             }
             buffer.writeInt(snapshot.winnerIndex)
             buffer.writeNullable(snapshot.result) { buf, result ->
@@ -61,6 +62,7 @@ class CasinoOpeningSnapshotPacket(val snapshot: CasinoOpeningSnapshot) {
                             icon = buffer.readItem(),
                             name = buffer.readComponent(),
                             rarity = buffer.readNullable { inner -> inner.readUtf() },
+                            amount = buffer.readNullable { inner -> inner.readInt() },
                         )
                     )
                 }

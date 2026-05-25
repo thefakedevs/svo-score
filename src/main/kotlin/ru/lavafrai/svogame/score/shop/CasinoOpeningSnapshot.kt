@@ -34,6 +34,7 @@ data class CasinoOpeningReelItem(
     val icon: ItemStack,
     val name: Component,
     val rarity: String? = null,
+    val amount: Int? = null,
 )
 
 data class CasinoOpeningResultDisplay(
