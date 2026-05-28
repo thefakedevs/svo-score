@@ -303,7 +303,7 @@ object BackendInventoryService {
 
     private fun JsonObject.child(name: String): JsonObject? = get(name)?.asJsonObjectOrNull()
 
-    private fun String?.isKitValue(): Boolean = equals("item", ignoreCase = true)
+    private fun String?.isKitValue(): Boolean = equals("kit", ignoreCase = true)
 
     private fun com.google.gson.JsonElement.asJsonObjectOrNull(): JsonObject? {
         return if (isJsonObject) asJsonObject else null
