@@ -112,7 +112,7 @@ dependencies {
 
     implementation(fg.deobf("ru.lavafrai.svogame:svocraft:1.0-SNAPSHOT-da62325"))
     implementation("ru.lavafrai.svogame.runtime:svoruntime:1.0.0-8534f90")
-    implementation(fg.deobf("ru.lavafrai.svogame:metrics:1.0-26b37292"))
+    implementation(fg.deobf("ru.lavafrai.svogame:metrics:1.0-26b3729"))
 }
 
 tasks.withType<ProcessResources> {
