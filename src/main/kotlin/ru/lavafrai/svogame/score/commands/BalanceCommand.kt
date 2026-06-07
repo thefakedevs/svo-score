@@ -9,10 +9,12 @@ import net.minecraft.commands.Commands
 import net.minecraft.commands.arguments.EntityArgument
 import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerPlayer
+import ru.lavafrai.svogame.score.economy.BalanceChangeContext
 import ru.lavafrai.svogame.score.economy.PlayerBalanceManager
 import ru.lavafrai.svogame.score.network.SvoShopNetwork
 import ru.lavafrai.svogame.score.network.packets.SvoShopSnapshotPacket
 import ru.lavafrai.svogame.score.shop.SvoShopSessionService
+import java.util.UUID
 
 object BalanceCommand {
     fun register(dispatcher: CommandDispatcher<CommandSourceStack>) {
@@ -113,7 +115,7 @@ object BalanceCommand {
         val targets = EntityArgument.getPlayers(context, "target")
         val amount = IntegerArgumentType.getInteger(context, "amount")
         targets.forEach { target ->
-            balanceManager(target).addBalance(target.uuid, amount)
+            balanceManager(target).addBalance(target.uuid, amount, adminContext(context, "admin_add"))
             refreshShop(target)
         }
         context.source.sendSuccess(
@@ -142,7 +144,7 @@ object BalanceCommand {
         val failedTargets = mutableListOf<String>()
 
         targets.forEach { target ->
-            if (balanceManager(target).removeBalance(target.uuid, amount)) {
+            if (balanceManager(target).removeBalance(target.uuid, amount, adminContext(context, "admin_remove"))) {
                 refreshShop(target)
                 updatedTargets += target
             } else {
@@ -185,7 +187,7 @@ object BalanceCommand {
     private fun clearBalance(context: CommandContext<CommandSourceStack>): Int {
         val targets = EntityArgument.getPlayers(context, "target")
         targets.forEach { target ->
-            balanceManager(target).setBalance(target.uuid, 0)
+            balanceManager(target).setBalance(target.uuid, 0, adminContext(context, "admin_clear"))
             refreshShop(target)
         }
         context.source.sendSuccess(
@@ -212,9 +214,29 @@ object BalanceCommand {
         val target = EntityArgument.getPlayer(context, "target")
         val amount = IntegerArgumentType.getInteger(context, "amount")
         val moneyManager = balanceManager(sender)
+        val transactionId = UUID.randomUUID().toString()
 
-        if (moneyManager.removeBalance(sender.uuid, amount)) {
-            moneyManager.addBalance(target.uuid, amount)
+        if (moneyManager.removeBalance(
+                sender.uuid,
+                amount,
+                BalanceChangeContext(
+                    reason = "player_transfer_out",
+                    actorId = sender.uuid.toString(),
+                    counterpartyId = target.uuid.toString(),
+                    transactionId = transactionId,
+                )
+            )
+        ) {
+            moneyManager.addBalance(
+                target.uuid,
+                amount,
+                BalanceChangeContext(
+                    reason = "player_transfer_in",
+                    actorId = sender.uuid.toString(),
+                    counterpartyId = sender.uuid.toString(),
+                    transactionId = transactionId,
+                )
+            )
             refreshShop(sender)
             refreshShop(target)
             context.source.sendSuccess(
@@ -248,6 +270,20 @@ object BalanceCommand {
     }
 
     private fun balanceManager(player: ServerPlayer) = PlayerBalanceManager.get(player.serverLevel())
+
+    private fun adminContext(context: CommandContext<CommandSourceStack>, reason: String): BalanceChangeContext {
+        val actor = context.source.entity as? ServerPlayer
+        val metadata = if (actor == null) {
+            mapOf("actorName" to "server")
+        } else {
+            mapOf("actorName" to actor.scoreboardName)
+        }
+        return BalanceChangeContext(
+            reason = reason,
+            actorId = actor?.uuid?.toString(),
+            metadata = metadata,
+        )
+    }
 
     private fun refreshShop(player: ServerPlayer) {
         if (!SvoShopSessionService.hasOpenSession(player.uuid)) {
