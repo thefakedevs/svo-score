@@ -8,6 +8,7 @@ import net.minecraftforge.event.entity.player.PlayerEvent
 import net.minecraftforge.event.TickEvent
 import net.minecraftforge.eventbus.api.SubscribeEvent
 import net.minecraftforge.fml.common.Mod
+import net.minecraftforge.registries.ForgeRegistries
 import ru.lavafrai.svogame.gameMod.api.SvoGameApi
 import ru.lavafrai.svogame.gameMod.api.events.GameStartedEvent
 import ru.lavafrai.svogame.metrics.api.SvoFragEvent
@@ -34,11 +35,12 @@ object SvoShopEventHandler {
     private const val FRAG_FINISH_REWARD = 30_000
     private const val FRAG_ASSIST_REWARD = 10_000
     private const val ASSIST_PERCENTAGE = 0.2
-    private const val CAR_REWARD = 100_000
-    private const val APC_REWARD = 400_000
-    private const val TANK_REWARD = 1_000_000
+    private const val CAR_REWARD = 75_000
+    private const val APC_REWARD = 300_000
+    private const val TANK_REWARD = 700_000
     private const val ARTILLERY_REWARD = 100_000
-    private const val HELICOPTER_REWARD = 900_000
+    private const val VEHICLE_HELICOPTER_REWARD = 250_000
+    private const val HELICOPTER_REWARD = 700_000
     private const val START_BONUS = 200_000
 
     private val lastRewardTime: MutableMap<String, Long> = ConcurrentHashMap()
@@ -163,7 +165,11 @@ object SvoShopEventHandler {
             VehicleType.APC -> APC_REWARD
             VehicleType.TANK -> TANK_REWARD
             VehicleType.ARTILLERY -> ARTILLERY_REWARD
-            VehicleType.HELICOPTER -> HELICOPTER_REWARD
+            VehicleType.HELICOPTER -> if (isTransportHelicopter(vehicle)) {
+                VEHICLE_HELICOPTER_REWARD
+            } else {
+                HELICOPTER_REWARD
+            }
             else -> return
         }
 
@@ -268,6 +274,11 @@ object SvoShopEventHandler {
         } else {
             false
         }
+    }
+
+    private fun isTransportHelicopter(vehicle: VehicleEntity): Boolean {
+        val entityId = ForgeRegistries.ENTITY_TYPES.getKey(vehicle.type)?.toString()
+        return entityId == "vvp:uh60mod" || entityId == "vvp:mi_8"
     }
 
     private fun refreshShop(player: ServerPlayer) {
