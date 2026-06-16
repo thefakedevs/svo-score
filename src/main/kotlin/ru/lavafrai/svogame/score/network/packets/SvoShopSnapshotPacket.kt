@@ -78,6 +78,7 @@ class SvoShopSnapshotPacket(val snapshot: SvoShopSnapshot) {
 
         fun handle(packet: SvoShopSnapshotPacket, ctx: Supplier<NetworkEvent.Context>) {
             ctx.get().enqueueWork {
+                SvoShopClientState.latestBalance = packet.snapshot.balance
                 SvoShopClientState.latestSnapshot = packet.snapshot
                 val menu = Minecraft.getInstance().player?.containerMenu as? SvoShopMenu ?: return@enqueueWork
                 menu.applySnapshot(packet.snapshot)

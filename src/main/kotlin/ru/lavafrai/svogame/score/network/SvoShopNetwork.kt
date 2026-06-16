@@ -13,12 +13,13 @@ import ru.lavafrai.svogame.score.network.packets.CasinoOpeningClearPacket
 import ru.lavafrai.svogame.score.network.packets.CasinoOpeningLookPacket
 import ru.lavafrai.svogame.score.network.packets.CasinoOpeningSnapshotPacket
 import ru.lavafrai.svogame.score.network.packets.CasinoSnapshotPacket
+import ru.lavafrai.svogame.score.network.packets.SvoBalancePacket
 import ru.lavafrai.svogame.score.network.packets.SvoShopActionPacket
 import ru.lavafrai.svogame.score.network.packets.SvoShopSnapshotPacket
 import ru.lavafrai.svogame.score.network.packets.SvoShopTransactionResultPacket
 
 object SvoShopNetwork {
-    private const val PROTOCOL_VERSION = "2"
+    private const val PROTOCOL_VERSION = "3"
 
     val CHANNEL: SimpleChannel = NetworkRegistry.newSimpleChannel(
         ResourceLocation(SvoShopMod.MODID, "main"),
@@ -44,6 +45,13 @@ object SvoShopNetwork {
             SvoShopSnapshotPacket::encode,
             SvoShopSnapshotPacket::decode,
             SvoShopSnapshotPacket::handle,
+        )
+        CHANNEL.registerMessage(
+            nextId(),
+            SvoBalancePacket::class.java,
+            SvoBalancePacket::encode,
+            SvoBalancePacket::decode,
+            SvoBalancePacket::handle,
         )
         CHANNEL.registerMessage(
             nextId(),

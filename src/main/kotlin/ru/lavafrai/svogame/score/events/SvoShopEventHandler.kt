@@ -8,10 +8,12 @@ import net.minecraftforge.event.entity.player.PlayerEvent
 import net.minecraftforge.event.TickEvent
 import net.minecraftforge.eventbus.api.SubscribeEvent
 import net.minecraftforge.fml.common.Mod
+import net.minecraftforge.server.ServerLifecycleHooks
 import net.minecraftforge.registries.ForgeRegistries
 import ru.lavafrai.svogame.gameMod.api.SvoGameApi
 import ru.lavafrai.svogame.gameMod.api.events.GameStartedEvent
 import ru.lavafrai.svogame.metrics.api.SvoFragEvent
+import ru.lavafrai.svogame.metrics.api.SvoMoneyMovementEvent
 import ru.lavafrai.svogame.metrics.api.SvoVehicleDestroyedEvent
 import ru.lavafrai.svogame.score.SvoShopMod
 import ru.lavafrai.svogame.score.commands.BalanceCommand
@@ -21,6 +23,7 @@ import ru.lavafrai.svogame.score.economy.BalanceChangeContext
 import ru.lavafrai.svogame.score.economy.PlayerBalanceManager
 import ru.lavafrai.svogame.score.gui.RewardAnnouncer
 import ru.lavafrai.svogame.score.network.SvoShopNetwork
+import ru.lavafrai.svogame.score.network.packets.SvoBalancePacket
 import ru.lavafrai.svogame.score.network.packets.SvoShopSnapshotPacket
 import ru.lavafrai.svogame.score.shop.CasinoOpeningService
 import ru.lavafrai.svogame.score.shop.SvoShopSessionService
@@ -265,6 +268,7 @@ object SvoShopEventHandler {
     @SubscribeEvent
     fun onPlayerJoin(event: PlayerEvent.PlayerLoggedInEvent) {
         val player = event.entity as? ServerPlayer ?: return
+        syncBalance(player)
         if (!SvoGameApi.isGameRunning()) {
             return
         }
@@ -282,6 +286,13 @@ object SvoShopEventHandler {
         )
         RewardAnnouncer.announceStartBonus(player, rewardAmount(player, START_BONUS))
         refreshShop(player)
+    }
+
+    @SubscribeEvent
+    fun onMoneyMovement(event: SvoMoneyMovementEvent) {
+        val playerUuid = runCatching { java.util.UUID.fromString(event.playerId) }.getOrNull() ?: return
+        val player = ServerLifecycleHooks.getCurrentServer()?.playerList?.getPlayer(playerUuid) ?: return
+        SvoShopNetwork.sendToPlayer(player, SvoBalancePacket(event.balanceAfter))
     }
 
     private fun payAttackPassiveIncome(players: List<ServerPlayer>) {
@@ -348,5 +359,10 @@ object SvoShopEventHandler {
         SvoShopSessionService.refreshAsync(player) { snapshot ->
             SvoShopNetwork.sendToPlayer(player, SvoShopSnapshotPacket(snapshot))
         }
+    }
+
+    private fun syncBalance(player: ServerPlayer) {
+        val balance = PlayerBalanceManager.get(player.serverLevel()).getBalance(player.uuid)
+        SvoShopNetwork.sendToPlayer(player, SvoBalancePacket(balance))
     }
 }

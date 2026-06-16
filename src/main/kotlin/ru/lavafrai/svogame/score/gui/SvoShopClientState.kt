@@ -5,6 +5,9 @@ import ru.lavafrai.svogame.score.shop.SvoShopSnapshot
 
 object SvoShopClientState {
     @Volatile
+    var latestBalance: Int? = null
+
+    @Volatile
     var latestSnapshot: SvoShopSnapshot? = null
 
     @Volatile
