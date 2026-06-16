@@ -94,17 +94,28 @@ object SvoShopEventHandler {
         }
 
         if (event.isTeamKill) {
+            val victimUuid = event.victim.uuid
             moneyManager.addBalance(
                 player.uuid,
                 -TEAMKILL_PENALTY,
                 BalanceChangeContext(
                     reason = "teamkill_penalty",
                     actorId = player.uuid.toString(),
-                    counterpartyId = event.victim.uuid.toString(),
+                    counterpartyId = victimUuid.toString(),
+                )
+            )
+            moneyManager.addBalance(
+                victimUuid,
+                TEAMKILL_PENALTY,
+                BalanceChangeContext(
+                    reason = "teamkill_compensation",
+                    actorId = player.uuid.toString(),
+                    counterpartyId = player.uuid.toString(),
                 )
             )
             RewardAnnouncer.announceTeamkillPenalty(player, TEAMKILL_PENALTY)
             refreshShop(player)
+            RewardAnnouncer.findServerPlayerByUuid(player.serverLevel(), victimUuid)?.let(::refreshShop)
             return
         }
 
