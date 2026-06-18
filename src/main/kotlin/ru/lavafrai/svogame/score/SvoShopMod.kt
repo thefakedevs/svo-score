@@ -12,6 +12,7 @@ import net.minecraftforge.fml.event.config.ModConfigEvent
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent
 import ru.lavafrai.svogame.score.config.SvoShopCommonConfig
+import ru.lavafrai.svogame.score.config.SvoShopGameRules
 import ru.lavafrai.svogame.score.client.CasinoBlockRenderer
 import ru.lavafrai.svogame.score.economy.ShopConfigManager
 import ru.lavafrai.svogame.score.gui.CasinoScreen
@@ -30,6 +31,7 @@ class SvoShopMod {
 
     init {
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, SvoShopCommonConfig.SPEC, "svoshop-common.toml")
+        SvoShopGameRules.register()
         Registration.register(MOD_BUS)
         MOD_BUS.addListener(this::commonSetup)
         MOD_BUS.addListener(this::clientSetup)

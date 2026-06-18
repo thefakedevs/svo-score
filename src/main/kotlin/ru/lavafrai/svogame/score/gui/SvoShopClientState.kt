@@ -8,8 +8,18 @@ object SvoShopClientState {
     var latestBalance: Int? = null
 
     @Volatile
+    var balanceHudVisible: Boolean = false
+
+    @Volatile
     var latestSnapshot: SvoShopSnapshot? = null
 
     @Volatile
     var latestCasinoSnapshot: CasinoSnapshot? = null
+
+    fun resetServerState() {
+        latestBalance = null
+        balanceHudVisible = false
+        latestSnapshot = null
+        latestCasinoSnapshot = null
+    }
 }
