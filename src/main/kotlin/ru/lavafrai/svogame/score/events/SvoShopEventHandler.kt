@@ -40,7 +40,7 @@ object SvoShopEventHandler {
     private const val FRAG_ASSIST_REWARD = 10_000
     private const val ASSIST_PERCENTAGE = 0.2
     private const val CAR_REWARD = 75_000
-    private const val APC_REWARD = 100_000
+    private const val APC_REWARD = 200_000
     private const val TANK_REWARD = 700_000
     private const val ARTILLERY_REWARD = 100_000
     private const val VEHICLE_HELICOPTER_REWARD = 250_000
