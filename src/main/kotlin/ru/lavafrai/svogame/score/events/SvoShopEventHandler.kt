@@ -19,11 +19,13 @@ import ru.lavafrai.svogame.score.SvoShopMod
 import ru.lavafrai.svogame.score.commands.BalanceCommand
 import ru.lavafrai.svogame.score.commands.ReloadShopCommand
 import ru.lavafrai.svogame.score.commands.SvoCommand
+import ru.lavafrai.svogame.score.config.SvoShopGameRules
 import ru.lavafrai.svogame.score.economy.BalanceChangeContext
 import ru.lavafrai.svogame.score.economy.PlayerBalanceManager
 import ru.lavafrai.svogame.score.gui.RewardAnnouncer
 import ru.lavafrai.svogame.score.network.SvoShopNetwork
 import ru.lavafrai.svogame.score.network.packets.SvoBalancePacket
+import ru.lavafrai.svogame.score.network.packets.SvoBalanceHudVisibilityPacket
 import ru.lavafrai.svogame.score.network.packets.SvoShopSnapshotPacket
 import ru.lavafrai.svogame.score.shop.CasinoOpeningService
 import ru.lavafrai.svogame.score.shop.SvoShopSessionService
@@ -269,6 +271,7 @@ object SvoShopEventHandler {
     fun onPlayerJoin(event: PlayerEvent.PlayerLoggedInEvent) {
         val player = event.entity as? ServerPlayer ?: return
         syncBalance(player)
+        syncBalanceHudVisibility(player)
         if (!SvoGameApi.isGameRunning()) {
             return
         }
@@ -364,5 +367,10 @@ object SvoShopEventHandler {
     private fun syncBalance(player: ServerPlayer) {
         val balance = PlayerBalanceManager.get(player.serverLevel()).getBalance(player.uuid)
         SvoShopNetwork.sendToPlayer(player, SvoBalancePacket(balance))
+    }
+
+    private fun syncBalanceHudVisibility(player: ServerPlayer) {
+        val visible = SvoShopGameRules.isBalanceHudVisible(player.server)
+        SvoShopNetwork.sendToPlayer(player, SvoBalanceHudVisibilityPacket(visible))
     }
 }
