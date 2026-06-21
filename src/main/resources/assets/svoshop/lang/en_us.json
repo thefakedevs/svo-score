@@ -33,6 +33,7 @@
   "message.svoshop.balance.target.multiple": "%s players",
   "message.svoshop.balance.add.single": "Added %s to %s",
   "message.svoshop.balance.add.multiple": "Added %s to %s",
+  "message.svoshop.balance.add.receive": "You received %s. Balance: %s",
   "message.svoshop.balance.remove.single": "Removed %s from %s",
   "message.svoshop.balance.remove.multiple": "Removed %s from %s",
   "message.svoshop.balance.remove.failed": "Could not remove %s from %s because the balance is too low.",

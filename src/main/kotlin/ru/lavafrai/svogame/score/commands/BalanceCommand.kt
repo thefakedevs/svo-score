@@ -115,7 +115,15 @@ object BalanceCommand {
         val targets = EntityArgument.getPlayers(context, "target")
         val amount = IntegerArgumentType.getInteger(context, "amount")
         targets.forEach { target ->
-            balanceManager(target).addBalance(target.uuid, amount, adminContext(context, "admin_add"))
+            val moneyManager = balanceManager(target)
+            moneyManager.addBalance(target.uuid, amount, adminContext(context, "admin_add"))
+            target.sendSystemMessage(
+                Component.translatable(
+                    "message.svoshop.balance.add.receive",
+                    amount,
+                    moneyManager.getBalance(target.uuid),
+                ).withStyle(ChatFormatting.GREEN)
+            )
             refreshShop(target)
         }
         context.source.sendSuccess(

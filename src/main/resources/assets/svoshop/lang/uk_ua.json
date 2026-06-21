@@ -33,6 +33,7 @@
   "message.svoshop.balance.target.multiple": "%s гравців",
   "message.svoshop.balance.add.single": "Нараховано %s гравцю %s",
   "message.svoshop.balance.add.multiple": "Нараховано %s групі %s",
+  "message.svoshop.balance.add.receive": "Ви отримали %s. Баланс: %s",
   "message.svoshop.balance.remove.single": "Списано %s у гравця %s",
   "message.svoshop.balance.remove.multiple": "Списано %s у групи %s",
   "message.svoshop.balance.remove.failed": "Не вдалося списати %s у %s: недостатньо коштів.",
