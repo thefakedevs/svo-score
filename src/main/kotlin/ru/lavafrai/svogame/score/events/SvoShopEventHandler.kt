@@ -19,9 +19,11 @@ import ru.lavafrai.svogame.score.SvoShopMod
 import ru.lavafrai.svogame.score.commands.BalanceCommand
 import ru.lavafrai.svogame.score.commands.ReloadShopCommand
 import ru.lavafrai.svogame.score.commands.SvoCommand
+import ru.lavafrai.svogame.score.config.SvoShopCommonConfig
 import ru.lavafrai.svogame.score.config.SvoShopGameRules
 import ru.lavafrai.svogame.score.economy.BalanceChangeContext
 import ru.lavafrai.svogame.score.economy.PlayerBalanceManager
+import ru.lavafrai.svogame.score.economy.ShopConfigManager
 import ru.lavafrai.svogame.score.gui.RewardAnnouncer
 import ru.lavafrai.svogame.score.network.SvoShopNetwork
 import ru.lavafrai.svogame.score.network.packets.SvoBalancePacket
@@ -35,26 +37,7 @@ import java.util.concurrent.TimeUnit
 
 @Mod.EventBusSubscriber(modid = SvoShopMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 object SvoShopEventHandler {
-    private const val SUICIDE_PENALTY = 10_000
-    private const val TEAMKILL_PENALTY = 20_000
-    private const val FRAG_REWARD = 30_000
-    private const val FRAG_FINISH_REWARD = 30_000
-    private const val FRAG_ASSIST_REWARD = 10_000
-    private const val ASSIST_PERCENTAGE = 0.2
-    private const val CAR_REWARD = 75_000
-    private const val APC_REWARD = 100_000
-    private const val TANK_REWARD = 700_000
-    private const val ARTILLERY_REWARD = 100_000
-    private const val VEHICLE_HELICOPTER_REWARD = 250_000
-    private const val HELICOPTER_REWARD = 700_000
-    private const val START_BONUS = 200_000
-    private const val ATTACK_REWARD_MULTIPLIER_NUMERATOR = 12
-    private const val ATTACK_REWARD_MULTIPLIER_DENOMINATOR = 10
-    private const val ATTACK_PASSIVE_INCOME = 25_000
-    private val attackPassiveIncomeIntervalMs = TimeUnit.MINUTES.toMillis(4)
-
     private val lastRewardTime: MutableMap<String, Long> = ConcurrentHashMap()
-    private val rewardCooldownMs = TimeUnit.SECONDS.toMillis(5)
     private val playersReceivedStartBonus: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private var lastAttackPassiveIncomeAtMs = System.currentTimeMillis()
 
@@ -63,6 +46,11 @@ object SvoShopEventHandler {
         BalanceCommand.register(event.dispatcher)
         SvoCommand.register(event.dispatcher)
         ReloadShopCommand.register(event.dispatcher)
+    }
+
+    @SubscribeEvent
+    fun onServerStarting(event: net.minecraftforge.event.server.ServerStartingEvent) {
+        ShopConfigManager.load(event.server)
     }
 
     @SubscribeEvent
@@ -83,17 +71,19 @@ object SvoShopEventHandler {
             return
         }
 
+        val rewards = SvoShopCommonConfig.rewardsSnapshot()
+
         if (event.victim == player) {
             moneyManager.addBalance(
                 player.uuid,
-                -SUICIDE_PENALTY,
+                -rewards.suicidePenalty,
                 BalanceChangeContext(
                     reason = "suicide_penalty",
                     actorId = player.uuid.toString(),
                     metadata = mapOf("victimId" to event.victim.uuid.toString()),
                 )
             )
-            RewardAnnouncer.announceSuicide(player, SUICIDE_PENALTY)
+            RewardAnnouncer.announceSuicide(player, rewards.suicidePenalty)
             refreshShop(player)
             return
         }
@@ -102,7 +92,7 @@ object SvoShopEventHandler {
             val victimUuid = event.victim.uuid
             moneyManager.addBalance(
                 player.uuid,
-                -TEAMKILL_PENALTY,
+                -rewards.teamkillPenalty,
                 BalanceChangeContext(
                     reason = "teamkill_penalty",
                     actorId = player.uuid.toString(),
@@ -111,14 +101,14 @@ object SvoShopEventHandler {
             )
             moneyManager.addBalance(
                 victimUuid,
-                TEAMKILL_PENALTY,
+                rewards.teamkillPenalty,
                 BalanceChangeContext(
                     reason = "teamkill_compensation",
                     actorId = player.uuid.toString(),
                     counterpartyId = player.uuid.toString(),
                 )
             )
-            RewardAnnouncer.announceTeamkillPenalty(player, TEAMKILL_PENALTY)
+            RewardAnnouncer.announceTeamkillPenalty(player, rewards.teamkillPenalty)
             refreshShop(player)
             RewardAnnouncer.findServerPlayerByUuid(player.serverLevel(), victimUuid)?.let(::refreshShop)
             return
@@ -128,7 +118,7 @@ object SvoShopEventHandler {
         val topDamager = RewardAnnouncer.findServerPlayerByUuid(level, event.topDamager?.key?.uuid ?: return) ?: return
         addRewardBalance(
             topDamager,
-            FRAG_REWARD,
+            rewards.fragReward,
             BalanceChangeContext(
                 reason = "frag_reward",
                 actorId = topDamager.uuid.toString(),
@@ -136,26 +126,26 @@ object SvoShopEventHandler {
                 metadata = mapOf("damage" to (event.topDamager?.value?.toString() ?: "")),
             )
         )
-        RewardAnnouncer.announceFragReward(topDamager, rewardAmount(topDamager, FRAG_REWARD))
+        RewardAnnouncer.announceFragReward(topDamager, rewardAmount(topDamager, rewards.fragReward))
         refreshShop(topDamager)
 
         if (topDamager.uuid != player.uuid) {
             addRewardBalance(
                 player,
-                FRAG_FINISH_REWARD,
+                rewards.fragFinishReward,
                 BalanceChangeContext(
                     reason = "frag_finish_reward",
                     actorId = player.uuid.toString(),
                     counterpartyId = event.victim.uuid.toString(),
                 )
             )
-            RewardAnnouncer.announceFragFinishReward(player, rewardAmount(player, FRAG_FINISH_REWARD))
+            RewardAnnouncer.announceFragFinishReward(player, rewardAmount(player, rewards.fragFinishReward))
             refreshShop(player)
         }
 
         event.sortedDamagers
             .filter { it.key.uuid != topDamager.uuid && it.key.uuid != player.uuid }
-            .filter { it.value >= (event.totalDamage * ASSIST_PERCENTAGE) }
+            .filter { it.value >= (event.totalDamage * rewards.assistPercentage) }
             .mapNotNull { RewardAnnouncer.findServerPlayerByUuid(level, it.key.uuid) }
             .forEach { assistPlayer ->
                 val assistDamage = event.sortedDamagers
@@ -165,7 +155,7 @@ object SvoShopEventHandler {
                     ?: ""
                 addRewardBalance(
                     assistPlayer,
-                    FRAG_ASSIST_REWARD,
+                    rewards.fragAssistReward,
                     BalanceChangeContext(
                         reason = "frag_assist_reward",
                         actorId = assistPlayer.uuid.toString(),
@@ -173,7 +163,7 @@ object SvoShopEventHandler {
                         metadata = mapOf("damage" to assistDamage),
                     )
                 )
-                RewardAnnouncer.announceAssistReward(assistPlayer, rewardAmount(assistPlayer, FRAG_ASSIST_REWARD))
+                RewardAnnouncer.announceAssistReward(assistPlayer, rewardAmount(assistPlayer, rewards.fragAssistReward))
                 refreshShop(assistPlayer)
             }
     }
@@ -183,15 +173,16 @@ object SvoShopEventHandler {
         val player = event.attacker as? ServerPlayer ?: return
         val vehicle = event.vehicle as? VehicleEntity ?: return
         val vehicleOwner = event.vehicleOwnerPlayer ?: return
+        val rewards = SvoShopCommonConfig.rewardsSnapshot()
         val reward = when (vehicle.vehicleType) {
-            VehicleType.CAR -> CAR_REWARD
-            VehicleType.APC -> APC_REWARD
-            VehicleType.TANK -> TANK_REWARD
-            VehicleType.ARTILLERY -> ARTILLERY_REWARD
+            VehicleType.CAR -> rewards.carReward
+            VehicleType.APC -> rewards.apcReward
+            VehicleType.TANK -> rewards.tankReward
+            VehicleType.ARTILLERY -> rewards.artilleryReward
             VehicleType.HELICOPTER -> if (isTransportHelicopter(vehicle)) {
-                VEHICLE_HELICOPTER_REWARD
+                rewards.vehicleHelicopterReward
             } else {
-                HELICOPTER_REWARD
+                rewards.helicopterReward
             }
             else -> return
         }
@@ -209,7 +200,7 @@ object SvoShopEventHandler {
         if (vehicleOwner == player) {
             moneyManager.addBalance(
                 player.uuid,
-                -SUICIDE_PENALTY,
+                -rewards.suicidePenalty,
                 BalanceChangeContext(
                     reason = "suicide_penalty",
                     actorId = player.uuid.toString(),
@@ -219,7 +210,7 @@ object SvoShopEventHandler {
                     ),
                 )
             )
-            RewardAnnouncer.announceSuicide(player, SUICIDE_PENALTY)
+            RewardAnnouncer.announceSuicide(player, rewards.suicidePenalty)
             refreshShop(player)
             return
         }
@@ -279,15 +270,16 @@ object SvoShopEventHandler {
             return
         }
 
+        val rewards = SvoShopCommonConfig.rewardsSnapshot()
         addRewardBalance(
             player,
-            START_BONUS,
+            rewards.startBonus,
             BalanceChangeContext(
                 reason = "game_start_bonus",
                 actorId = player.uuid.toString(),
             )
         )
-        RewardAnnouncer.announceStartBonus(player, rewardAmount(player, START_BONUS))
+        RewardAnnouncer.announceStartBonus(player, rewardAmount(player, rewards.startBonus))
         refreshShop(player)
     }
 
@@ -304,7 +296,8 @@ object SvoShopEventHandler {
         }
 
         val now = System.currentTimeMillis()
-        if (now - lastAttackPassiveIncomeAtMs < attackPassiveIncomeIntervalMs) {
+        val rewards = SvoShopCommonConfig.rewardsSnapshot()
+        if (now - lastAttackPassiveIncomeAtMs < rewards.attackPassiveIncomeIntervalMs) {
             return
         }
 
@@ -314,7 +307,7 @@ object SvoShopEventHandler {
             .forEach { player ->
                 PlayerBalanceManager.get(player.serverLevel()).addBalance(
                     player.uuid,
-                    ATTACK_PASSIVE_INCOME,
+                    rewards.attackPassiveIncome,
                     BalanceChangeContext(
                         reason = "attack_passive_income",
                         actorId = player.uuid.toString(),
@@ -327,7 +320,8 @@ object SvoShopEventHandler {
     private fun shouldGiveRewardForEntity(entityId: String): Boolean {
         val now = System.currentTimeMillis()
         val last = lastRewardTime[entityId]
-        return if (last == null || now - last >= rewardCooldownMs) {
+        val rewards = SvoShopCommonConfig.rewardsSnapshot()
+        return if (last == null || now - last >= rewards.rewardCooldownMs) {
             lastRewardTime[entityId] = now
             true
         } else {
@@ -352,7 +346,8 @@ object SvoShopEventHandler {
         if (baseAmount <= 0 || SvoGameApi.getPlayerTeam(player) != SvoTeam.Attack) {
             return baseAmount
         }
-        return baseAmount * ATTACK_REWARD_MULTIPLIER_NUMERATOR / ATTACK_REWARD_MULTIPLIER_DENOMINATOR
+        val rewards = SvoShopCommonConfig.rewardsSnapshot()
+        return baseAmount * rewards.attackRewardMultiplierNumerator / rewards.attackRewardMultiplierDenominator
     }
 
     private fun refreshShop(player: ServerPlayer) {

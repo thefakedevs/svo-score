@@ -97,6 +97,86 @@ object SvoShopCommonConfig {
         builder.pop()
     }
 
+    private val rewardsSection = builder
+        .comment("Rewards and penalties configuration")
+        .push("rewards")
+
+    val suicidePenalty: ForgeConfigSpec.IntValue = rewardsSection
+        .comment("Suicide penalty")
+        .defineInRange("suicidePenalty", 10000, 0, Int.MAX_VALUE)
+
+    val teamkillPenalty: ForgeConfigSpec.IntValue = rewardsSection
+        .comment("Teamkill penalty")
+        .defineInRange("teamkillPenalty", 20000, 0, Int.MAX_VALUE)
+
+    val fragReward: ForgeConfigSpec.IntValue = rewardsSection
+        .comment("Frag reward for top damager")
+        .defineInRange("fragReward", 30000, 0, Int.MAX_VALUE)
+
+    val fragFinishReward: ForgeConfigSpec.IntValue = rewardsSection
+        .comment("Frag finish reward")
+        .defineInRange("fragFinishReward", 30000, 0, Int.MAX_VALUE)
+
+    val fragAssistReward: ForgeConfigSpec.IntValue = rewardsSection
+        .comment("Frag assist reward")
+        .defineInRange("fragAssistReward", 10000, 0, Int.MAX_VALUE)
+
+    val assistPercentage: ForgeConfigSpec.DoubleValue = rewardsSection
+        .comment("Minimum percentage of total damage to receive assist reward")
+        .defineInRange("assistPercentage", 0.2, 0.0, 1.0)
+
+    val carReward: ForgeConfigSpec.IntValue = rewardsSection
+        .comment("Car destruction reward")
+        .defineInRange("carReward", 75000, 0, Int.MAX_VALUE)
+
+    val apcReward: ForgeConfigSpec.IntValue = rewardsSection
+        .comment("APC destruction reward")
+        .defineInRange("apcReward", 100000, 0, Int.MAX_VALUE)
+
+    val tankReward: ForgeConfigSpec.IntValue = rewardsSection
+        .comment("Tank destruction reward")
+        .defineInRange("tankReward", 700000, 0, Int.MAX_VALUE)
+
+    val artilleryReward: ForgeConfigSpec.IntValue = rewardsSection
+        .comment("Artillery destruction reward")
+        .defineInRange("artilleryReward", 100000, 0, Int.MAX_VALUE)
+
+    val vehicleHelicopterReward: ForgeConfigSpec.IntValue = rewardsSection
+        .comment("Transport helicopter destruction reward")
+        .defineInRange("vehicleHelicopterReward", 250000, 0, Int.MAX_VALUE)
+
+    val helicopterReward: ForgeConfigSpec.IntValue = rewardsSection
+        .comment("Attack helicopter destruction reward")
+        .defineInRange("helicopterReward", 700000, 0, Int.MAX_VALUE)
+
+    val startBonus: ForgeConfigSpec.IntValue = rewardsSection
+        .comment("Start bonus")
+        .defineInRange("startBonus", 200000, 0, Int.MAX_VALUE)
+
+    val attackRewardMultiplierNumerator: ForgeConfigSpec.IntValue = rewardsSection
+        .comment("Numerator for the attacker reward multiplier")
+        .defineInRange("attackRewardMultiplierNumerator", 12, 0, Int.MAX_VALUE)
+
+    val attackRewardMultiplierDenominator: ForgeConfigSpec.IntValue = rewardsSection
+        .comment("Denominator for the attacker reward multiplier")
+        .defineInRange("attackRewardMultiplierDenominator", 10, 1, Int.MAX_VALUE)
+
+    val attackPassiveIncome: ForgeConfigSpec.IntValue = rewardsSection
+        .comment("Passive income reward for attackers")
+        .defineInRange("attackPassiveIncome", 25000, 0, Int.MAX_VALUE)
+
+    val attackPassiveIncomeIntervalMinutes: ForgeConfigSpec.IntValue = rewardsSection
+        .comment("Passive income interval for attackers in minutes")
+        .defineInRange("attackPassiveIncomeIntervalMinutes", 4, 1, 60)
+
+    val rewardCooldownSeconds: ForgeConfigSpec.IntValue = rewardsSection
+        .comment("Cooldown duration in seconds for getting reward for the same entity")
+        .defineInRange("rewardCooldownSeconds", 5, 0, 3600)
+
+    init {
+        builder.pop()
+    }
+
     val SPEC: ForgeConfigSpec = builder.build()
 
     fun snapshot(): S3Settings {
@@ -128,6 +208,29 @@ object SvoShopCommonConfig {
         return CasinoSettings(
             openingStopDurationMillis = casinoOpeningStopDurationSeconds.get().toLong() * 1000L,
             openingFeedLength = casinoOpeningFeedLength.get(),
+        )
+    }
+
+    fun rewardsSnapshot(): RewardsSettings {
+        return RewardsSettings(
+            suicidePenalty = suicidePenalty.get(),
+            teamkillPenalty = teamkillPenalty.get(),
+            fragReward = fragReward.get(),
+            fragFinishReward = fragFinishReward.get(),
+            fragAssistReward = fragAssistReward.get(),
+            assistPercentage = assistPercentage.get(),
+            carReward = carReward.get(),
+            apcReward = apcReward.get(),
+            tankReward = tankReward.get(),
+            artilleryReward = artilleryReward.get(),
+            vehicleHelicopterReward = vehicleHelicopterReward.get(),
+            helicopterReward = helicopterReward.get(),
+            startBonus = startBonus.get(),
+            attackRewardMultiplierNumerator = attackRewardMultiplierNumerator.get(),
+            attackRewardMultiplierDenominator = attackRewardMultiplierDenominator.get(),
+            attackPassiveIncome = attackPassiveIncome.get(),
+            attackPassiveIncomeIntervalMs = attackPassiveIncomeIntervalMinutes.get().toLong() * 60L * 1000L,
+            rewardCooldownMs = rewardCooldownSeconds.get().toLong() * 1000L,
         )
     }
 }
@@ -168,4 +271,25 @@ data class BackendSettings(
 data class CasinoSettings(
     val openingStopDurationMillis: Long,
     val openingFeedLength: Int,
+)
+
+data class RewardsSettings(
+    val suicidePenalty: Int,
+    val teamkillPenalty: Int,
+    val fragReward: Int,
+    val fragFinishReward: Int,
+    val fragAssistReward: Int,
+    val assistPercentage: Double,
+    val carReward: Int,
+    val apcReward: Int,
+    val tankReward: Int,
+    val artilleryReward: Int,
+    val vehicleHelicopterReward: Int,
+    val helicopterReward: Int,
+    val startBonus: Int,
+    val attackRewardMultiplierNumerator: Int,
+    val attackRewardMultiplierDenominator: Int,
+    val attackPassiveIncome: Int,
+    val attackPassiveIncomeIntervalMs: Long,
+    val rewardCooldownMs: Long,
 )

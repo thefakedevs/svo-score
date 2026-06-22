@@ -68,13 +68,13 @@ object ShopConfigManager {
         return fileProvider.rawTabs().isEmpty() && !BackendInventoryService.isEnabled()
     }
 
-    fun load() {
-        fileProvider.load()
+    fun load(server: net.minecraft.server.MinecraftServer? = null, sourceMode: String? = null) {
+        fileProvider.load(server, sourceMode)
     }
 
-    fun reload(): String? {
+    fun reload(server: net.minecraft.server.MinecraftServer? = null, sourceMode: String? = null): String? {
         return try {
-            fileProvider.load()
+            fileProvider.load(server, sourceMode)
             null
         } catch (error: Exception) {
             logger.error("Failed to reload SvoShop config", error)
@@ -115,15 +115,46 @@ object ShopConfigManager {
 
         fun rawTabs(): List<ShopTab> = cachedTabs
 
-        fun load() {
-            if (!configFile.exists()) {
+        fun load(server: net.minecraft.server.MinecraftServer? = null, sourceMode: String? = null) {
+            val globalFile = FMLPaths.CONFIGDIR.get().resolve("svoshop.json").toFile()
+            val worldFile = if (server != null) {
+                server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("svoshop.json").toFile()
+            } else {
+                null
+            }
+
+            val targetFile = when (sourceMode?.lowercase()) {
+                "world", "local" -> {
+                    if (worldFile == null || !worldFile.exists()) {
+                        throw IllegalStateException("World config file does not exist")
+                    }
+                    worldFile
+                }
+                "global" -> {
+                    if (!globalFile.exists()) {
+                        throw IllegalStateException("Global config file does not exist")
+                    }
+                    globalFile
+                }
+                else -> {
+                    if (worldFile != null && worldFile.exists()) {
+                        worldFile
+                    } else if (globalFile.exists()) {
+                        globalFile
+                    } else {
+                        null
+                    }
+                }
+            }
+
+            if (targetFile == null || !targetFile.exists()) {
                 cachedTabs = emptyList()
                 SpawnPlatformManager.setPlatforms(emptyList())
-                logger.info("No svoshop.json found in config directory, using fallback demo provider")
+                logger.info("No svoshop.json found in config directory or world directory, using fallback demo provider")
                 return
             }
 
-            val config = gson.fromJson(configFile.readText(), ShopConfig::class.java)
+            val config = gson.fromJson(targetFile.readText(), ShopConfig::class.java)
             SpawnPlatformManager.setPlatforms(
                 config.spawnPlatforms.orEmpty().map { platform ->
                     SpawnPlatform.create(
