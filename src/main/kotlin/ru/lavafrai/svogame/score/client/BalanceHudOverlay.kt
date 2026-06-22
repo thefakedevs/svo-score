@@ -37,7 +37,8 @@ object BalanceHudOverlay {
         }
 
         val minecraft = Minecraft.getInstance()
-        if (minecraft.options.hideGui || minecraft.player == null) {
+        val player = minecraft.player ?: return
+        if (minecraft.options.hideGui || player.isSpectator) {
             return
         }
 
