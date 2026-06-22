@@ -173,6 +173,15 @@ object SvoShopCommonConfig {
         .comment("Cooldown duration in seconds for getting reward for the same entity")
         .defineInRange("rewardCooldownSeconds", 5, 0, 3600)
 
+    @Suppress("UNCHECKED_CAST")
+    val vehicleRewardOverrides: ForgeConfigSpec.ConfigValue<List<String>> = rewardsSection
+        .comment(
+            "Per-entity vehicle reward overrides. Each entry is \"entity_id=reward\",",
+            "for example \"vvp:puma=100000\". If an entity matches, its reward",
+            "takes priority over the category-based reward (carReward, tankReward, etc)."
+        )
+        .define("vehicleRewardOverrides", listOf("vvp:puma=100000")) as ForgeConfigSpec.ConfigValue<List<String>>
+
     init {
         builder.pop()
     }
@@ -212,6 +221,17 @@ object SvoShopCommonConfig {
     }
 
     fun rewardsSnapshot(): RewardsSettings {
+        val overridesMap = vehicleRewardOverrides.get()
+            .mapNotNull { entry ->
+                val parts = entry.split('=', limit = 2)
+                if (parts.size == 2) {
+                    val entityId = parts[0].trim()
+                    val reward = parts[1].trim().toIntOrNull()
+                    if (entityId.isNotBlank() && reward != null) entityId to reward else null
+                } else null
+            }
+            .toMap()
+
         return RewardsSettings(
             suicidePenalty = suicidePenalty.get(),
             teamkillPenalty = teamkillPenalty.get(),
@@ -231,6 +251,7 @@ object SvoShopCommonConfig {
             attackPassiveIncome = attackPassiveIncome.get(),
             attackPassiveIncomeIntervalMs = attackPassiveIncomeIntervalMinutes.get().toLong() * 60L * 1000L,
             rewardCooldownMs = rewardCooldownSeconds.get().toLong() * 1000L,
+            vehicleRewardOverrides = overridesMap,
         )
     }
 }
@@ -292,4 +313,5 @@ data class RewardsSettings(
     val attackPassiveIncome: Int,
     val attackPassiveIncomeIntervalMs: Long,
     val rewardCooldownMs: Long,
+    val vehicleRewardOverrides: Map<String, Int> = emptyMap(),
 )

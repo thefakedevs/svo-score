@@ -174,7 +174,9 @@ object SvoShopEventHandler {
         val vehicle = event.vehicle as? VehicleEntity ?: return
         val vehicleOwner = event.vehicleOwnerPlayer ?: return
         val rewards = SvoShopCommonConfig.rewardsSnapshot()
-        val reward = when (vehicle.vehicleType) {
+        val entityRegistryId = ForgeRegistries.ENTITY_TYPES.getKey(vehicle.type)?.toString()
+        val overrideReward = entityRegistryId?.let { rewards.vehicleRewardOverrides[it] }
+        val reward = overrideReward ?: when (vehicle.vehicleType) {
             VehicleType.CAR -> rewards.carReward
             VehicleType.APC -> rewards.apcReward
             VehicleType.TANK -> rewards.tankReward
