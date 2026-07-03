@@ -10,8 +10,8 @@ import net.minecraftforge.eventbus.api.SubscribeEvent
 import net.minecraftforge.fml.common.Mod
 import net.minecraftforge.server.ServerLifecycleHooks
 import net.minecraftforge.registries.ForgeRegistries
-import ru.lavafrai.svogame.gameMod.api.SvoGameApi
-import ru.lavafrai.svogame.gameMod.api.events.GameStartedEvent
+import ru.lavafrai.svogame.gameMod.shared.api.SvoGameApi
+import ru.lavafrai.svogame.gameMod.shared.api.events.GameStartedEvent
 import ru.lavafrai.svogame.metrics.api.SvoFragEvent
 import ru.lavafrai.svogame.metrics.api.SvoMoneyMovementEvent
 import ru.lavafrai.svogame.metrics.api.SvoVehicleDestroyedEvent
