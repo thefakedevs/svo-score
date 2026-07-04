@@ -180,7 +180,9 @@ object SvoShopCommonConfig {
             "for example \"vvp:puma=100000\". If an entity matches, its reward",
             "takes priority over the category-based reward (carReward, tankReward, etc)."
         )
-        .define("vehicleRewardOverrides", listOf("vvp:puma=100000")) as ForgeConfigSpec.ConfigValue<List<String>>
+        .defineListAllowEmpty("vehicleRewardOverrides", listOf("vvp:puma=100000")) { value ->
+            value is String
+        } as ForgeConfigSpec.ConfigValue<List<String>>
 
     init {
         builder.pop()
