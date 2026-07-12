@@ -11,6 +11,8 @@ import net.minecraftforge.fml.common.Mod
 import net.minecraftforge.server.ServerLifecycleHooks
 import net.minecraftforge.registries.ForgeRegistries
 import ru.lavafrai.svogame.gameMod.shared.api.SvoGameApi
+import ru.lavafrai.svogame.gameMod.ctf.model.GamePhase
+import ru.lavafrai.svogame.gameMod.shared.api.events.GamePhaseChangedEvent
 import ru.lavafrai.svogame.gameMod.shared.api.events.GameStartedEvent
 import ru.lavafrai.svogame.metrics.api.SvoFragEvent
 import ru.lavafrai.svogame.metrics.api.SvoMoneyMovementEvent
@@ -40,6 +42,7 @@ object SvoShopEventHandler {
     private val lastRewardTime: MutableMap<String, Long> = ConcurrentHashMap()
     private val playersReceivedStartBonus: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private var lastAttackPassiveIncomeAtMs = System.currentTimeMillis()
+    private var attackPassiveIncomeEnabled = false
 
     @SubscribeEvent
     fun onRegisterCommands(event: RegisterCommandsEvent) {
@@ -258,6 +261,16 @@ object SvoShopEventHandler {
         lastRewardTime.clear()
         playersReceivedStartBonus.clear()
         lastAttackPassiveIncomeAtMs = System.currentTimeMillis()
+        attackPassiveIncomeEnabled = false
+    }
+
+    @SubscribeEvent
+    fun onGamePhaseChanged(event: GamePhaseChangedEvent) {
+        attackPassiveIncomeEnabled = event.newPhase.equals(GamePhase.Game.name, ignoreCase = true) ||
+            event.newPhase.equals(GamePhase.Overtime.name, ignoreCase = true)
+        if (!attackPassiveIncomeEnabled) {
+            lastAttackPassiveIncomeAtMs = System.currentTimeMillis()
+        }
     }
 
     @SubscribeEvent
@@ -293,7 +306,7 @@ object SvoShopEventHandler {
     }
 
     private fun payAttackPassiveIncome(players: List<ServerPlayer>) {
-        if (!SvoGameApi.isGameRunning()) {
+        if (!SvoGameApi.isGameRunning() || !attackPassiveIncomeEnabled) {
             return
         }
 
