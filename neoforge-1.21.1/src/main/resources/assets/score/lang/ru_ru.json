@@ -1,0 +1,24 @@
+{
+  "block.score.svo_shop": "Магазин SVO",
+  "item_group.score.svo_tab": "SVO Score",
+  "gui.score.shop.balance": "Баланс: %s",
+  "gui.score.shop.price": "Цена: %s",
+  "gui.score.shop.transaction.success": "Покупка успешна!",
+  "gui.score.shop.transaction.not_enough_money": "Недостаточно средств!",
+  "gui.score.shop.transaction.no_space": "Нет места в инвентаре!",
+  "gui.score.shop.transaction.permission_denied": "Доступ запрещен!",
+
+  "message.score.frag_reward": "§aВы получили §6%s §aза ваш фраг!",
+  "message.score.frag_finish_reward": "§aВы получили §6%s §aза добивание!",
+  "message.score.assist_reward": "§aВы получили §6%s §aза помощь в убийстве!",
+  "message.score.teamkill_penalty": "§cВам начислен штраф §6%s §cза тимкилл! Тимкиллы - это не хорошо, если продолжите, будете забанены!",
+  "message.score.vehicle_frag_reward": "§aВы получили §6%s §aза уничтожение вражеского транспорта!",
+  "message.score.vehicle_teamkill_penalty": "§cВам начислен штраф §6%s §cза уничтожение союзного транспорта! Тимкиллы - это не хорошо, если продолжите, будете забанены!",
+  "message.score.suicide": "§cСамоубийства — не особо хорошо, так что вы оштрафованы на §6%s§c.",
+  "message.score.start_bonus": "§aВам выдан стартовый бонус в размере §6%s §a! Удачи в бою!",
+  "message.balance.info": "§eВаш текущий баланс: §6%s",
+  "message.pay.success": "Вы перевели %s игроку %s. Ваш баланс: %s",
+  "message.pay.recieve": "Вы получили %s от %s. Ваш баланс: %s",
+  "message.pay.not_enough_money": "У вас недостаточно средств для перевода. Ваш баланс: %s",
+  "message.balance.added": "Вы получили %s. Ваш баланс: %s"
+}

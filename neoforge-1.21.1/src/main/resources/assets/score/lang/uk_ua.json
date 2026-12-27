@@ -1,0 +1,22 @@
+{
+  "block.score.svo_shop": "Магазин SVO",
+  "item_group.score.svo_tab": "SVO Score",
+  "gui.score.shop.balance": "Баланс: %s",
+  "gui.score.shop.price": "Ціна: %s",
+  "gui.score.shop.transaction.success": "Покупка успішна!",
+  "gui.score.shop.transaction.not_enough_money": "Недостатньо коштів!",
+  "gui.score.shop.transaction.no_space": "Немає місця в інвентарі!",
+  "gui.score.shop.transaction.permission_denied": "Доступ заборонено!",
+
+  "message.score.frag_reward": "§aВи отримали §6%s §aза свій фраг!",
+  "message.score.teamkill_penalty": "§cВам нараховано штраф §6%s §cза вбивство товариша по команді!",
+  "message.score.vehicle_frag_reward": "§aВи отримали §6%s §aза знищення ворожого транспортного засобу!",
+  "message.score.vehicle_teamkill_penalty": "§cВам нараховано штраф §6%s §cза знищення дружнього транспортного засобу!",
+  "message.score.suicide": "§cСамогубства — це не дуже добре, тому вам нараховано штраф у розмірі §6%s§c.",
+  "message.balance.info": "§eВаш поточний баланс: §6%s",
+  "message.pay.success": "Ви перевели %s гравцю %s. Ваш баланс: %s",
+  "message.pay.recieve": "Ви отримали %s від %s. Ваш баланс: %s",
+  "message.pay.not_enough_money": "У вас недостатньо коштів для переказу. Ваш баланс: %s",
+  "message.score.start_bonus": "§aВи отримали стартовий бонус у розмірі §6%s §a! Удачі!",
+  "message.balance.added": "Ви отримали %s. Ваш баланс: %s"
+}
