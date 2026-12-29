@@ -9,6 +9,10 @@ object SvoShopCommonConfig {
         .comment("Enable the shop, casino, rewards, commands and balance HUD on this server. Requires restart.")
         .define("serverEnabled", true)
 
+    val offerLoadoutsOnRespawn = builder
+        .comment("Offer the previous purchases and saved loadout after death on this game server. Requires serverEnabled.")
+        .define("offerLoadoutsOnRespawn", false)
+
     private val s3Section = builder
         .comment("S3-backed kit storage settings")
         .push("s3")

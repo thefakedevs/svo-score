@@ -11,6 +11,8 @@ import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.core.registries.BuiltInRegistries
 import ru.lavafrai.svogame.score.gui.ShopTransactionResult
+import ru.lavafrai.svogame.score.loadout.LoadoutHistory
+import ru.lavafrai.svogame.score.loadout.LoadoutLine
 import ru.lavafrai.svogame.score.shop.BackendInventoryService
 import ru.lavafrai.svogame.score.shop.NetworkDispatchers
 import ru.lavafrai.svogame.score.shop.S3KitStorageService
@@ -40,6 +42,10 @@ object ShopTransactionService {
                 is ShopProduct.PaidKitProduct -> product.definition?.let { buyKit(player, product, level, it) }
                     ?: ShopTransactionResult.GenericFailure("gui.svoshop.shop.transaction.backend_async_required")
                 is ShopProduct.BackendKitProduct -> ShopTransactionResult.GenericFailure("gui.svoshop.shop.transaction.backend_async_required")
+            }
+        }.also { result ->
+            if (result == ShopTransactionResult.Success && LoadoutHistory.supports(product)) {
+                LoadoutHistory.record(player, listOf(LoadoutLine(product.id)))
             }
         }
     }
@@ -291,11 +297,13 @@ object ShopTransactionService {
         }
         val balance = PlayerBalanceManager.get(level)
         val transaction = UUID.randomUUID().toString()
-        if (!balance.removeBalance(player.uuid, product.price, purchaseContext(player, product, transaction))) {
+        if (product.price != 0 && !balance.removeBalance(player.uuid, product.price, purchaseContext(player, product, transaction))) {
             return ShopTransactionResult.NotEnoughMoney
         }
         val delivery = S3KitStorageService.deliverKitDefinition(player, kit).getOrElse {
-            balance.addBalance(player.uuid, product.price, refundContext(player, product, transaction, "kit_delivery_failed"))
+            if (product.price != 0) {
+                balance.addBalance(player.uuid, product.price, refundContext(player, product, transaction, "kit_delivery_failed"))
+            }
             logger.error("Could not deliver purchased kit '{}'", product.kitId, it)
             return ShopTransactionResult.GenericFailure("gui.svoshop.shop.transaction.kit_server_failed")
         }

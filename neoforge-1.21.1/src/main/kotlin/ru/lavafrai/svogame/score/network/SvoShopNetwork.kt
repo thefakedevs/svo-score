@@ -9,7 +9,9 @@ import ru.lavafrai.svogame.score.network.packets.*
 object SvoShopNetwork {
     fun register(event: RegisterPayloadHandlersEvent) {
         // NeoForge dispatches these payloads on the logical main thread by default.
-        val registrar = event.registrar("5")
+        val registrar = event.registrar("7")
+        registrar.playToServer(LoadoutActionPacket.TYPE, LoadoutActionPacket.CODEC, LoadoutActionPacket::handle)
+        registrar.playToClient(RespawnLoadoutPacket.TYPE, RespawnLoadoutPacket.CODEC, RespawnLoadoutPacket::handle)
         registrar.playToServer(CasinoActionPacket.TYPE, CasinoActionPacket.CODEC, CasinoActionPacket::handle)
         registrar.playToClient(CasinoOpeningClearPacket.TYPE, CasinoOpeningClearPacket.CODEC, CasinoOpeningClearPacket::handle)
         registrar.playToClient(CasinoOpeningLookPacket.TYPE, CasinoOpeningLookPacket.CODEC, CasinoOpeningLookPacket::handle)

@@ -40,6 +40,8 @@ class SvoShopSnapshotPacket(val snapshot: SvoShopSnapshot) : CustomPacketPayload
                 buffer.writeItem(entry.icon)
                 buffer.writeNullable(entry.countText) { buf, value -> buf.writeUtf(value) }
             }
+            buffer.writeBoolean(packet.snapshot.loadouts != null)
+            packet.snapshot.loadouts?.let { buffer.writeLoadouts(it) }
         }
 
         fun decode(buffer: RegistryFriendlyByteBuf): SvoShopSnapshotPacket {
@@ -80,6 +82,7 @@ class SvoShopSnapshotPacket(val snapshot: SvoShopSnapshot) : CustomPacketPayload
                     balance = balance,
                     tabs = tabs,
                     pageEntries = pageEntries,
+                    loadouts = if (buffer.readBoolean()) buffer.readLoadouts() else null,
                 )
             )
         }

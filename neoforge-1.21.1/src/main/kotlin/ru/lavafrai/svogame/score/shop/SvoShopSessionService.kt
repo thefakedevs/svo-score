@@ -14,6 +14,8 @@ import ru.lavafrai.svogame.score.economy.PlayerBalanceManager
 import ru.lavafrai.svogame.score.economy.ShopConfigManager
 import ru.lavafrai.svogame.score.economy.ShopProduct
 import ru.lavafrai.svogame.score.economy.ShopTab
+import ru.lavafrai.svogame.score.loadout.LOADOUT_TAB
+import ru.lavafrai.svogame.score.loadout.LoadoutService
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
@@ -36,6 +38,7 @@ object SvoShopSessionService {
     private val sessions = ConcurrentHashMap<UUID, Session>()
 
     fun open(player: ServerPlayer): SvoShopSnapshot {
+        LoadoutService.close(player.uuid)
         val session = Session(player.uuid)
         sessions[player.uuid] = session
         session.version++
@@ -43,12 +46,14 @@ object SvoShopSessionService {
     }
 
     fun close(playerId: UUID) {
+        LoadoutService.close(playerId)
         sessions.remove(playerId)
     }
 
     fun hasOpenSession(playerId: UUID): Boolean = sessions.containsKey(playerId)
 
     fun updateView(player: ServerPlayer, tabIndex: Int, pageIndex: Int): SvoShopSnapshot {
+        LoadoutService.close(player.uuid)
         val session = sessions[player.uuid] ?: Session(player.uuid).also { sessions[player.uuid] = it }
         session.selectedTab = tabIndex.takeIf { it in session.tabs.indices } ?: 0
         val size = session.tabs.getOrNull(session.selectedTab)?.products?.size ?: 0
@@ -112,7 +117,7 @@ object SvoShopSessionService {
     }
 
     private fun applyTabsAndCreateSnapshot(player: ServerPlayer, session: Session, tabs: List<ShopTab>): SvoShopSnapshot {
-        session.tabs = tabs
+        session.tabs = LoadoutService.withTab(player, tabs)
         if (session.selectedTab !in session.tabs.indices) {
             session.selectedTab = 0
             session.selectedPage = 0
@@ -214,6 +219,8 @@ object SvoShopSessionService {
             balance = currentBalance(player),
             tabs = tabs,
             pageEntries = pageEntries,
+            loadouts = if (tabs.getOrNull(session.selectedTab)?.id == LOADOUT_TAB)
+                LoadoutService.shopView(player) else null,
         )
     }
 

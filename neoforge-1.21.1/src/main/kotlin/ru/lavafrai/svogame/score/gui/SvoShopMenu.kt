@@ -16,6 +16,8 @@ import net.neoforged.neoforge.items.ItemStackHandler
 import net.neoforged.neoforge.items.SlotItemHandler
 import ru.lavafrai.svogame.score.Registration
 import ru.lavafrai.svogame.score.economy.ShopTransactionService
+import ru.lavafrai.svogame.score.loadout.LOADOUT_TAB
+import ru.lavafrai.svogame.score.loadout.LoadoutService
 import ru.lavafrai.svogame.score.network.SvoShopNetwork
 import ru.lavafrai.svogame.score.network.packets.SvoShopSnapshotPacket
 import ru.lavafrai.svogame.score.network.packets.SvoShopTransactionResultPacket
@@ -37,6 +39,7 @@ class SvoShopMenu(
         ContainerLevelAccess.create(player.serverLevel(), blockPos)
     } else ContainerLevelAccess.NULL
     private var transactionInProgress = false
+    private var nextInventoryCheck = 0
 
     private var snapshot = SvoShopSnapshot(
         loading = true,
@@ -84,6 +87,18 @@ class SvoShopMenu(
 
     fun currentSnapshot(): SvoShopSnapshot = snapshot
 
+    override fun broadcastChanges() {
+        super.broadcastChanges()
+        val who = player as? ServerPlayer ?: return
+        if (snapshot.loadouts == null || transactionInProgress || !carried.isEmpty ||
+            who.containerMenu !== this || who.tickCount < nextInventoryCheck) return
+        // Also catches pickups and changes to equipment not displayed as slots in the shop.
+        nextInventoryCheck = who.tickCount + 4
+        val updated = LoadoutService.inventoryUpdate(who, this) ?: return
+        snapshot = snapshot.copy(loadouts = updated)
+        SvoShopNetwork.sendToPlayer(who, SvoShopSnapshotPacket(snapshot))
+    }
+
     internal fun isShopSlot(index: Int): Boolean =
         index in SHOP_FIRST_SLOT_INDEX until (SHOP_FIRST_SLOT_INDEX + SHOP_SLOT_COUNT)
 
@@ -102,8 +117,27 @@ class SvoShopMenu(
 
     fun handleViewAction(tabIndex: Int, pageIndex: Int) {
         val serverPlayer = player as? ServerPlayer ?: return
+        if (serverPlayer.containerMenu !== this || !stillValid(serverPlayer) || !carried.isEmpty) return
         sendSnapshot(SvoShopSessionService.updateView(serverPlayer, tabIndex, pageIndex))
         refreshFromServer(serverPlayer)
+    }
+
+    internal fun handleLoadout(action: () -> ShopTransactionResult) {
+        val who = player as? ServerPlayer ?: return
+        if (who.containerMenu !== this || !stillValid(who) || snapshot.loading ||
+            snapshot.tabs.getOrNull(snapshot.selectedTab)?.id != LOADOUT_TAB) return
+        if (transactionInProgress || !carried.isEmpty) {
+            completeTransaction(who, ShopTransactionResult.PermissionDenied)
+            return
+        }
+        transactionInProgress = true
+        val result = try {
+            action()
+        } catch (error: Exception) {
+            logger.error("Loadout action failed for {}", who.uuid, error)
+            ShopTransactionResult.KitUnavailable
+        }
+        completeTransaction(who, result)
     }
 
     override fun clicked(slotId: Int, button: Int, clickType: ClickType, clickPlayer: Player) {
@@ -191,6 +225,8 @@ class SvoShopMenu(
             val x = 8 + (index % 9) * 18
             val y = 18 + (index / 9) * 18
             addSlot(object : SlotItemHandler(shopInventory, index, x, y) {
+                override fun isActive(): Boolean = snapshot.loadouts == null
+
                 override fun mayPickup(playerIn: Player): Boolean = false
 
                 override fun mayPlace(stack: ItemStack): Boolean = false

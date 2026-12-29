@@ -18,16 +18,21 @@ internal object LifePurchaseLimits {
     }
 
     /** Called on the server thread, at delivery time for asynchronously loaded kits. */
-    fun purchase(player: ServerPlayer, product: ShopProduct, grant: () -> ShopTransactionResult): ShopTransactionResult {
-        if (!product.oncePerLife) return grant()
+    fun purchase(player: ServerPlayer, product: ShopProduct, grant: () -> ShopTransactionResult): ShopTransactionResult =
+        purchaseAll(player, listOf(product), grant)
+
+    fun purchaseAll(player: ServerPlayer, products: List<ShopProduct>, grant: () -> ShopTransactionResult): ShopTransactionResult {
+        val limited = products.filter { it.oncePerLife }.map { it.id }
+        if (limited.isEmpty()) return grant()
         if (!player.isAlive || player.isRemoved) return ShopTransactionResult.PermissionDenied
         val data = player.persistentData
         val persisted = data.getCompound(Player.PERSISTED_NBT_TAG)
         val claims = persisted.getCompound(KEY)
-        if (claims.getBoolean(product.id)) return ShopTransactionResult.GenericFailure(CLAIMED)
+        if (limited.distinct().size != limited.size || limited.any { claims.getBoolean(it) })
+            return ShopTransactionResult.GenericFailure(CLAIMED)
 
         // Reserve before granting so a nested inventory callback cannot claim the same offer twice.
-        claims.putBoolean(product.id, true)
+        limited.forEach { claims.putBoolean(it, true) }
         persisted.put(KEY, claims)
         data.put(Player.PERSISTED_NBT_TAG, persisted)
         var delivered = false
@@ -37,7 +42,7 @@ internal object LifePurchaseLimits {
             return result
         } finally {
             if (!delivered) {
-                claims.remove(product.id)
+                limited.forEach { claims.remove(it) }
                 if (claims.isEmpty) persisted.remove(KEY)
             }
         }

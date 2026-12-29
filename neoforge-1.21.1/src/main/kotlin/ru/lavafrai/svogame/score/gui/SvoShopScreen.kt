@@ -16,6 +16,8 @@ import ru.lavafrai.svogame.score.client.AssetIconGuiRenderer
 import ru.lavafrai.svogame.score.economy.ShopTabPlacement
 import ru.lavafrai.svogame.score.network.SvoShopNetwork
 import ru.lavafrai.svogame.score.network.packets.SvoShopActionPacket
+import ru.lavafrai.svogame.score.network.packets.LoadoutActionPacket
+import ru.lavafrai.svogame.score.loadout.LoadoutAction
 import yalter.mousetweaks.api.MouseTweaksIgnore
 
 @MouseTweaksIgnore
@@ -43,7 +45,22 @@ class SvoShopScreen(
         const val COLOR_HOVERED = 0xFF45A5FF.toInt()
     }
 
-    private val texture = ResourceLocation.fromNamespaceAndPath("minecraft", "textures/gui/container/generic_54.png")
+    private val texture = SHOP_TEXTURE
+    private lateinit var loadoutRows: LoadoutRows
+    private var saving = false
+
+    override fun init() {
+        super.init()
+        loadoutRows = LoadoutRows(leftPos, topPos, true, { addRenderableWidget(it) }) { view, action ->
+            saving = action == LoadoutAction.SAVE || action == LoadoutAction.REPLACE
+            SvoShopNetwork.sendToServer(LoadoutActionPacket(view.token, action))
+        }
+    }
+
+    override fun keyPressed(key: Int, scanCode: Int, modifiers: Int): Boolean {
+        if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE && loadoutRows.cancelConfirmation()) return true
+        return super.keyPressed(key, scanCode, modifiers)
+    }
     private val topTab = tabSprites("top")
     private val sideTab = tabSprites("bottom")
 
@@ -54,6 +71,8 @@ class SvoShopScreen(
     private var statusTimer = 0
 
     override fun render(guiGraphics: GuiGraphics, mouseX: Int, mouseY: Int, partialTick: Float) {
+        val snapshot = menu.currentSnapshot()
+        loadoutRows.update(snapshot.loadouts.takeUnless { snapshot.loading }, menu.carried.isEmpty)
         super.render(guiGraphics, mouseX, mouseY, partialTick)
         renderShopEntries(guiGraphics)
         renderAssetEntryIcons(guiGraphics)
@@ -62,6 +81,7 @@ class SvoShopScreen(
         renderTooltip(guiGraphics, mouseX, mouseY)
         renderStatus(guiGraphics)
         renderLoadingState(guiGraphics)
+        loadoutRows.renderDetails(guiGraphics, font, mouseX, mouseY)
     }
 
     override fun renderTooltip(guiGraphics: GuiGraphics, mouseX: Int, mouseY: Int) {
@@ -86,15 +106,7 @@ class SvoShopScreen(
     override fun renderLabels(guiGraphics: GuiGraphics, mouseX: Int, mouseY: Int) {
         guiGraphics.drawString(font, playerInventoryTitle, 8, PAGINATION_LABEL_Y, COLOR_DEFAULT, false)
 
-        val balance = SvoShopClientState.latestBalance
-        val amount = SvoShopClientState.balanceText ?: "…"
-        val balanceText = Component.translatable("gui.svoshop.shop.balance", amount)
-        val moneyX = imageWidth - font.width(balanceText) - 6
-        val caption = font.substrByWidth(title, maxOf(0, moneyX - titleLabelX - 6))
-        guiGraphics.drawString(font, net.minecraft.locale.Language.getInstance().getVisualOrder(caption),
-            titleLabelX, titleLabelY, COLOR_DEFAULT, false)
-        val tint = if ((balance ?: 0) < 0) 0xFF921B1B.toInt() else 0xFF174E31.toInt()
-        guiGraphics.drawString(font, balanceText, moneyX, titleLabelY, tint, false)
+        shopHeader(guiGraphics, font, if (menu.currentSnapshot().loadouts == null) title else loadoutText("tab"), 0, 0)
         renderPagination(guiGraphics, mouseX, mouseY)
     }
 
@@ -110,6 +122,8 @@ class SvoShopScreen(
         val y = (height - imageHeight) / 2
         guiGraphics.blit(texture, x, y, 0, 0, imageWidth, 3 * 18 + 17)
         guiGraphics.blit(texture, x, y + 3 * 18 + 17, 0, 126, imageWidth, 96)
+        if (menu.currentSnapshot().loadouts != null)
+            guiGraphics.fill(x + 7, y + 17, x + 169, y + 71, 0xFFC6C6C6.toInt())
 
         renderTabs(guiGraphics, true)
         RenderSystem.disableBlend()
@@ -135,6 +149,11 @@ class SvoShopScreen(
     }
 
     override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
+        if (menu.currentSnapshot().loadouts != null && isHovering(7, 17, 162, 54, mouseX, mouseY)) {
+            if (button == 0 && !hasShiftDown() && menu.carried.isEmpty && !menu.currentSnapshot().loading)
+                super.mouseClicked(mouseX, mouseY, button)
+            return true
+        }
         val product = menu.slots.firstOrNull {
             menu.isShopSlot(it.index) && isHovering(it.x, it.y, 16, 16, mouseX, mouseY)
         }
@@ -153,7 +172,8 @@ class SvoShopScreen(
         statusTimer = 100
         statusMessage = when (result) {
             ShopTransactionResult.Success ->
-                Component.translatable("gui.svoshop.shop.transaction.success").withStyle(ChatFormatting.GREEN)
+                (if (saving) loadoutText("saved_ok") else Component.translatable("gui.svoshop.shop.transaction.success"))
+                    .withStyle(ChatFormatting.GREEN)
             ShopTransactionResult.NotEnoughMoney ->
                 Component.translatable("gui.svoshop.shop.transaction.not_enough_money").withStyle(ChatFormatting.RED)
             ShopTransactionResult.NoSpace ->
@@ -187,6 +207,7 @@ class SvoShopScreen(
                     result.categories.joinToString(", "),
                 ).withStyle(ChatFormatting.RED)
         }
+        saving = false
     }
 
     private fun renderTabTooltips(guiGraphics: GuiGraphics, mouseX: Int, mouseY: Int) {

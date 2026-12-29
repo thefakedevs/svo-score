@@ -18,6 +18,7 @@ import net.neoforged.fml.config.ModConfig
 import net.neoforged.fml.event.config.ModConfigEvent
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent
 import ru.lavafrai.svogame.score.config.SvoShopCommonConfig
+import ru.lavafrai.svogame.score.config.SvoShopClientConfig
 import ru.lavafrai.svogame.score.config.SvoShopGameRules
 import ru.lavafrai.svogame.score.economy.ShopConfigManager
 import ru.lavafrai.svogame.score.network.SvoShopNetwork
@@ -41,7 +42,10 @@ class SvoShopMod(bus: IEventBus, container: ModContainer) {
         bus.addListener(this::onConfigLoading)
         bus.addListener(this::onConfigReloading)
         bus.addListener(SvoShopNetwork::register)
-        if (FMLEnvironment.dist == Dist.CLIENT) ShopClientRegistration.register(bus)
+        if (FMLEnvironment.dist == Dist.CLIENT) {
+            container.registerConfig(ModConfig.Type.CLIENT, SvoShopClientConfig.spec, "svoshop-client.toml")
+            ShopClientRegistration.register(bus)
+        }
     }
 
     private fun commonSetup(event: FMLCommonSetupEvent) {

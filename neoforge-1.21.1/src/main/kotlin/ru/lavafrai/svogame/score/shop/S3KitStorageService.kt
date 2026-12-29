@@ -301,7 +301,7 @@ object S3KitStorageService {
         prepareKit(definition)
     }
 
-    private fun prepareKit(definition: S3KitDefinition): List<Pair<S3KitSlot, ItemStack>> {
+    internal fun prepareKit(definition: S3KitDefinition): List<Pair<S3KitSlot, ItemStack>> {
         require(definition.items.isNotEmpty()) { "Empty kit '${definition.id}'" }
         return definition.items.map { entry ->
             val stack = buildItemStack(entry)
@@ -391,7 +391,7 @@ object S3KitStorageService {
         }
     }
 
-    private fun S3ArmorSlot.equipmentSlot(): EquipmentSlot = when (this) {
+    internal fun S3ArmorSlot.equipmentSlot(): EquipmentSlot = when (this) {
         S3ArmorSlot.HEAD -> EquipmentSlot.HEAD
         S3ArmorSlot.CHEST -> EquipmentSlot.CHEST
         S3ArmorSlot.LEGS -> EquipmentSlot.LEGS
