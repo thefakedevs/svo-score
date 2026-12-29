@@ -4,7 +4,7 @@ license="All Rights Reserved"
 
 [[mods]]
 modId="svoshop"
-version="1.2.0-test.13"
+version="1.3.0-test.3"
 displayName="SvoShop"
 authors="TheFakeDevs"
 
@@ -25,21 +25,21 @@ side="BOTH"
 [[dependencies.svoshop]]
 modId="svoruntime"
 type="required"
-versionRange="[1.2.0-test.3]"
+versionRange="[1.3.0-test.3]"
 ordering="AFTER"
 side="BOTH"
 
 [[dependencies.svoshop]]
 modId="svocraft"
 type="required"
-versionRange="[1.2.0-test.10]"
+versionRange="[1.3.0-test.3]"
 ordering="AFTER"
 side="BOTH"
 
 [[dependencies.svoshop]]
 modId="metrics"
 type="required"
-versionRange="[1.2.0-test.10,1.2.0-test.11]"
+versionRange="[1.3.0-test.3]"
 ordering="AFTER"
 side="BOTH"
 
